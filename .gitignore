@@ -2,6 +2,9 @@
 
 config.json
 
+# Echonet
+*.pyc
+
 # Python
 __pycache__/
 *.py[cod]
