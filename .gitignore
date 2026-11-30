@@ -1,6 +1,6 @@
 # Config
-
-config.json
+Data/config/setup_config.json
+Data/config/user_config.json
 
 # Echonet
 *.pyc

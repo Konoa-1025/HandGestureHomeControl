@@ -64,7 +64,7 @@ def make_url(camera, resolution=None):
 
         path = Path(movie_path).expanduser()
 
-        # 相対パスはconfig.jsonがあるプロジェクト直下を基準にする
+        # 相対パスはプロジェクト直下を基準にする
         if not path.is_absolute():
             path = Path(__file__).resolve().parent.parent / path
 
@@ -141,7 +141,7 @@ def start_camera():
     if camera_sources is None:
         p.error(
             "camera.sourcesが設定されていません。"
-            "config.jsonのcamera階層を確認してください"
+            "user_config.jsonのcamera階層を確認してください"
         )
         return False
 

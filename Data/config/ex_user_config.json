@@ -1,0 +1,54 @@
+{
+    "camera": {
+        "flip": "horizontal",
+        "sources": [
+            {
+                "id": "front",
+                "display_name": "フロントカメラ",
+                "type": "axis",
+                "enabled": true,
+                "connection": {
+                    "host": "192.168.0.100",
+                    "username": "USERNAME",
+                    "password": "PASSWORD"
+                }
+            },
+            {
+                "id": "side",
+                "display_name": "サイドカメラ",
+                "type": "axis",
+                "enabled": false,
+                "connection": {
+                    "host": "192.168.0.101",
+                    "username": "USERNAME",
+                    "password": "PASSWORD"
+                }
+            },
+            {
+                "id": "front",
+                "display_name": "Webカメラ",
+                "type": "webcam",
+                "enabled": false,
+                "connection": {
+                    "device_id": 0
+                }
+            },
+            {
+                "id": "front",
+                "display_name": "録画映像",
+                "type": "movie",
+                "enabled": false,
+                "movie": true,
+                "connection": {
+                    "path": "/path/to/movie.mp4"
+                }
+            }
+        ]
+    },
+    "echonet": {
+        "device_map_csv": "Data/echonet/miniature_home/echonetMap.csv"
+    },
+    "sound": {
+        "type": "silent"
+    }
+}
