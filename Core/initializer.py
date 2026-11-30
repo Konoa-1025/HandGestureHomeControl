@@ -19,11 +19,9 @@ import Managers.appliancesManager as appliances
 import Managers.actionManager as action
 import Managers.echonetManager as echonet
 import Managers.previewManager as preview
-import Managers.positionManager as position
 
 def Managers_initialize(config):
     #!Managersの初期化
-    dry_run = config.get("runtime", {}).get("dry_run", False)
     p.info("Managersの初期化中")
     if not action.Initialization(config):
         p.error("actionManagerの初期化に失敗しました")
@@ -41,15 +39,15 @@ def Managers_initialize(config):
         p.error("comboManagerの初期化に失敗しました")
         return False
     
-    if not dry_run and not system.Initialization():
+    if not system.Initialization():
         p.error("systemManagerの初期化に失敗しました")
         return False
     
-    if not dry_run and not tcp.Initialization(config):
+    if not tcp.Initialization(config):
         p.error("tcpManagerの初期化に失敗しました")
         return False
     
-    if not dry_run and not echonet.Initialization(config):
+    if not echonet.Initialization(config):
         p.error("echonetManagerの初期化に失敗しました")
         return False
     
@@ -65,26 +63,23 @@ def Managers_initialize(config):
         p.error("modelManagerの初期化に失敗しました")
         return False
     
-    if not dry_run and not feedback.Initialization(config):
+    if not feedback.Initialization(config):
         p.error("feedbackManagerの初期化に失敗しました")
         return False
     
+    if not feedback.Initialization(config):
+        p.error("feedbackManagerの初期化に失敗しました")
+        return False
 
     if not appliances.Initialization(config):
         p.error("appliancesManagerの初期化に失敗しました")
         return False
 
-
-    if recognition.pointing.enabled:
-        for device in recognition.pointing.centers:
-            if appliances.get_appliance(device) is None:
-                p.error(f"家電中心CSVに未登録の家電があります: {device}")
-                return False
-    elif not position.Initialization(config):
-        p.error("positionManagerの初期化に失敗しました")
+    if not action.Initialization(config):
+        p.error("actionManagerの初期化に失敗しました")
         return False
 
-    if not config.get("runtime", {}).get("headless", False) and not preview.Initialization(config):
+    if not preview.Initialization(config):
         p.error("previewManagerの初期化に失敗しました")
         return False
 

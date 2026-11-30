@@ -1,22 +1,75 @@
+必要
+sudo powermetrics --samplers gpu_power -n 1 -i 100
 
-# HandGestureHomeControl
+# 完成したもの一覧
 
-ハンドジェスチャーを用いて、照明やエアコンなどの家電を直感的に操作するシステムです。
+## Cascade
+All OK
 
-## 概要
-カメラで手の動きを認識し、ECHONET Liteを通じて家電を操作します。
+## Core
+[application](Core/application.py) NO
 
-## 使用技術
-- Python
-- OpenCV
-- MediaPipe / PipeTRT
-- ECHONET Lite
 
-## 開発
-川崎総合科学高等学校 情報工学科の課題研究として開発しています。
+[applicationState](Core/applicationState.py) NO
 
-## 実行環境
 
-Mac / Python 3.11は`requirements-mac.txt`、Jetson / Python 3.8は
-`requirements-jetson.txt`を使用します。Jetson用にはPipeTRTとCUDA Pythonも含みます。
-GPU関連の前提条件や導入手順は[依存関係の説明](docs/dependencies.md)を参照してください。
+[commandProcessor](Core/commandProcessor.py) NO
+
+
+[initializer](Core/initializer.py) OK
+
+
+[shutdown](Core/shutdown.py) NO
+
+
+## EchonetLite
+All OK
+
+## FeedBack
+
+## Managers
+[actionManager](Managers/actionManager.py) NO
+
+
+[cameraManager](Managers/cameraManager.py) OK
+
+
+[cascadeManager](Managers/cascadeManager.py) OK
+
+
+[comboManager](Managers/comboManager.py) NO
+
+
+[echonetManager](Managers/echonetManager.py) NO
+
+
+[experimentManager](Managers/experimentManager.py) NO
+
+
+[feedbackManager](Managers/feedbackManager.py) NO
+
+
+[modelManager](Managers/modelManager.py) OK
+
+
+[previewManager](Managers/previewManager.py) NO
+
+
+[recognitionManager](Managers/recognitionManager.py) OK
+
+
+[systemManager](Managers/systemManager.py) OK
+
+
+[tcpManager](Managers/tcpManager.py) NO
+
+
+## Models
+CPU All OK
+
+GPU NO
+
+## Networks
+
+## Utils
+[logger](Utils/logger.py) OK

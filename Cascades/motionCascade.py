@@ -13,8 +13,7 @@ width = 640
 height = 360
 
 def Initialization(settings):
-    global threshold,minimum_changed_pixels,before_gray
-    before_gray = None
+    global threshold,minimum_changed_pixels
 
     p.info("motionCascadeを初期化中")
 

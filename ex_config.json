@@ -23,25 +23,22 @@
     },
 
     "camera": {
-        "max_active_cameras": 1,
+        "max_active_cameras": 2,
         "sources": [
             {
-                "id": "front",
-                "display_name": "Webカメラ",
-                "type": "webcam",
-                "enabled": true,
+                "id": "camera_1",
+                "display_name": "カメラ1",
+                "type": "url",
                 "connection": {
-                    "device_id": 0,
-                    "width": 1280,
-                    "height": 720,
-                    "fps": 30
+                    "host": "127.0.0.1",
+                    "username": "USERNAME",
+                    "password": "PASSWORD"
                 }
             },
             {
-                "id": "side",
-                "display_name": "AXISカメラ設定例",
-                "type": "axis",
-                "enabled": false,
+                "id": "camera_2",
+                "display_name": "カメラ2",
+                "type": "url",
                 "connection": {
                     "host": "127.0.0.1",
                     "username": "USERNAME",
@@ -51,8 +48,7 @@
             {
                 "id": "iPhone",
                 "display_name": "Inside Camera",
-                "type": "iphone",
-                "enabled": false,
+                "type": "webcam",
                 "connection": {
                     "url": "http://127.0.0.1:8080/video"
                 }
@@ -66,10 +62,6 @@
             "high": 90
         },
         "resolution": {
-            "motion": {
-                "threshold": 25,
-                "minimum_changed_pixels": 1000
-            },
             "low": {
                 "width": 1920,
                 "height": 1080
@@ -109,8 +101,6 @@
                 "tracking_confidence": 0.4
             },
             "high": {
-                "model": "full",
-                "precision": "fp16",
                 "process_resolution": {
                     "width": 1280,
                     "height": 720
@@ -126,30 +116,24 @@
         "recognizer": {},
         "stabilizer": {
             "required_frames": 5,
-            "confirmation_seconds": 0.3,
-            "mismatch_tolerance_seconds": 0.1,
             "lost_timeout_seconds": 0.5
         },
         "direction_estimator": {
-            "minimum_vector_length": 0.005
+            "minimum_vector_length": 30
         }
     },
 
     "home_appliances": {
         "files": {
-            "appliancesmap": "Data/homeAppliances/appliancesMap.csv",
-            "positionmap": "Data/homeAppliances/positionMap.csv",
-            "combos": "Data/homeAppliances/combos.csv"
+            "appliances": "homeAppliances/appliances.csv",
+            "actions": "homeAppliances/actions.csv",
+            "combos": "homeAppliances/combos.csv"
         }
     },
 
     "combo": {
-        "combo_csv_path": "Data/homeAppliances/combos.csv",
         "timing": {
             "beep_interval_seconds": 1.0,
-            "input_interval_seconds": 0.5,
-            "timeout_seconds": 5.0,
-            "none_timeout_seconds": 0.5,
             "cancel_timeout_seconds": 0.7
         },
         "sound": {
@@ -164,11 +148,8 @@
     },
 
     "echonet": {
-        "controller_eoj": [[5, 255, 1]],
-        "device_map_csv": "Data/echonet/miniature_home/echonetMap.csv",
         "communication": {
             "port": 3610,
-            "esv": "61",
             "timeout_seconds": 3.0
         },
         "temperature": {
@@ -183,33 +164,6 @@
         "application": {
             "version": "1.0.0",
             "git_commit": null
-        }
-    },
-    "pointing": {
-        "enabled": true,
-        "centers_path": "Data/homeAppliances/pointCenters.csv",
-        "settings_path": "Data/homeAppliances/pointingTrial.json"
-    },
-    "position": {
-        "enabled": true,
-        "csv_path": "Data/position/floor.csv",
-        "image_size": [3584, 2114],
-        "image_rect": [112, 76, 3360, 1890],
-        "bottom_ratio": 0.3,
-        "debug": true
-    },
-    "feedback": {
-        "sound": {
-            "enabled": true,
-            "type": "magic",
-            "volume": 1.0,
-            "files": {
-                "open": "open.mp3",
-                "start": "start.mp3",
-                "go": "go.mp3",
-                "cancel": "cancel.mp3",
-                "beep": "beep.mp3"
-            }
         }
     }
 }
