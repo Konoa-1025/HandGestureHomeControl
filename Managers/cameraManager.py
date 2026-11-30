@@ -10,6 +10,8 @@ settings = {}
 captures = {}
 current_resolution = "1920x1080"
 url = None
+flip = "none" #?none:変更なし horizontal:上下反転 vertical:左右反転 Both:左右上下反転
+FLIP_CODE = {"horizontal":1,"vertical":0,"both":-1}
 
 def Initialization(config):
     p.info("cameraManagerを初期化中")
@@ -20,10 +22,24 @@ def Initialization(config):
     if not settings:
         p.error("cameraManagerの設定が見つかりません")
         return False
-    
+
+    if not set_flip(settings.get("flip","none")):
+        return False
 
     p.success("cameraManagerの初期化完了")
     return True
+
+def set_flip(new_flip):
+    global flip
+
+    if new_flip != "none" and new_flip not in FLIP_CODE:
+        p.error(f"反転の設定が正しくありません:{new_flip}")
+        return False
+
+    flip = new_flip
+    p.info(f"カメラの反転:{flip}")
+    return True
+
 
 def make_url(camera, resolution=None):
     camera_type = str(camera.get("type", "")).lower()
@@ -197,6 +213,10 @@ def read_frame(camera_id):
             f"{camera_id}からフレームを取得できませんでした"
         )
         return None
+
+    #!反転処理
+    if flip in FLIP_CODE:
+        frame = cv2.flip(frame,FLIP_CODE[flip])
 
     return frame
 
