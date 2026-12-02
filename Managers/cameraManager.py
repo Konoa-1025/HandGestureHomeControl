@@ -10,7 +10,7 @@ settings = {}
 captures = {}
 current_resolution = "1920x1080"
 url = None
-flip = "none" #?none:変更なし horizontal:上下反転 vertical:左右反転 Both:左右上下反転
+flip = "none" #?none:変更なし horizontal:左右反転 vertical:上下反転 Both:左右上下反転
 FLIP_CODE = {"horizontal":1,"vertical":0,"both":-1}
 
 def Initialization(config):

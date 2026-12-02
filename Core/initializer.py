@@ -19,6 +19,8 @@ import Managers.appliancesManager as appliances
 import Managers.actionManager as action
 import Managers.echonetManager as echonet
 import Managers.previewManager as preview
+import Managers.previewManager as preview
+import Managers.webManager as web
 
 def Managers_initialize(config):
     #!Managersの初期化
@@ -81,6 +83,10 @@ def Managers_initialize(config):
 
     if not preview.Initialization(config):
         p.error("previewManagerの初期化に失敗しました")
+        return False
+
+    if not web.Initialization(config):
+        p.error("webManagerの初期化に失敗しました")
         return False
 
     

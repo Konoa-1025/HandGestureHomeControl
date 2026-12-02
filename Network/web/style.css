@@ -1,2 +1,6 @@
 /* Network/web/style.css */
 /* 役割：スマホ用の画面の見た目 */
+body { font-family: sans-serif; margin: 16px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
+dt { color: #888; }
+dd { margin: 0; font-weight: bold; }

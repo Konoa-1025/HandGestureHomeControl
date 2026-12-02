@@ -4,6 +4,7 @@
 #! Python 3.11以上指定
 #? 役割：親,司令塔
 
+import time
 import art
 art.tprint("HandGestureHC")
 
@@ -21,6 +22,7 @@ import Managers.comboManager as combo
 import Managers.actionManager as action
 import Managers.previewManager as preview
 import Managers.feedbackManager as feedback
+import Managers.webManager as web
 
 
 
@@ -28,15 +30,30 @@ def main():
     wait_point_release = False
     last_is_hand = False
     setting_config = figload.load_setting_config() #?設定の読み込み
-    initializer.Managers_initialize(setting_config) #?初期化
+    if not initializer.Managers_initialize(setting_config): #?初期化
+        p.error("初期化に失敗しました")
+        return False
 
     #?カメラの起動
     if not camera.start_camera():
             p.error("カメラを1台も開くことができませんでした")
             return False
 
+    #?webに渡す状態。ループの中で書き換えていく
+    status = {"fps": 0.0, "cpu": None, "memory": None, "hand": False, "gesture": None, "direction": None}
+    last_loop_time = time.monotonic()
+
     try:
         while True:
+            #!前のループで集めた状態をwebに渡す。
+
+            web.publish_status(status)
+            now = time.monotonic()
+            status["fps"] = round(1 / (now - last_loop_time), 1) if now >last_loop_time else 0.0
+            last_loop_time = now
+            status["cpu"] = system.get_cpu()
+            status["memory"] = system.get_mem()
+
             front_frame = camera.read_frame("front")
 
             #!メインカメラ
@@ -57,6 +74,11 @@ def main():
 
             hand_landmarks = model.model_process(cased_frame,system.get_cpu(),0) #?返り値：手の認識,ランドマーク位置
             last_is_hand = hand_landmarks["is_hand"]
+            status["hand"] = last_is_hand
+            if not last_is_hand: #!
+                status["gesture"] = None
+                status["direction"] = None
+                wait_point_release = False
             if not last_is_hand: #!
                 wait_point_release = False
                 if combo.is_combo():
@@ -65,6 +87,8 @@ def main():
             #?家電選択とコンボ
             
             gesture = recognize.gesture_process(hand_landmarks)#?返り値：確定ジェスチャ,方向
+            status["gesture"] = gesture["confirmed_gesture"]
+            status["direction"] = gesture["confirmed_direction"]
 
             if wait_point_release:
                 if gesture["confirmed_gesture"] == "POINT":
@@ -117,6 +141,7 @@ def main():
                 continue
 
     finally:
+        web.close()
         p.debug("終わり")
 
 if __name__ == "__main__":
