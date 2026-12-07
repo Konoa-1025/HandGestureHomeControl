@@ -61,7 +61,8 @@ def make_url(camera, resolution=None):
             f"/axis-cgi/mjpg/video.cgi"
             f"?resolution={resolution}"
         )
-        p.info(f"Camera URL:{url}")
+        #!パスワードはログに出さない(ログはファイルとwebにも残るため)
+        p.info(f"Camera URL:http://{username}:****@{host}/axis-cgi/mjpg/video.cgi?resolution={resolution}")
 
         return url
     if camera_type in ("url", "iphone"):
