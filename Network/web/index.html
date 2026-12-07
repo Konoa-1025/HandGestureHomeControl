@@ -12,32 +12,60 @@
     <h1>HGHC</h1>
     <p id="connection">接続中…</p>
 
-    <p id="restart-box" hidden>
-        再起動が必要です <button id="restart-button" type="button">再起動</button>
-    </p>
+    <div class="controls">
+        <button id="restart-button" type="button">再起動</button>
+        <button id="stop-button" type="button">停止</button>
+    </div>
+    <p id="restart-box" hidden>設定を反映するには再起動が必要です</p>
 
     <img id="video" src="/stream.mjpg" alt="カメラ映像">
 
-    <dl>
-        <dt>FPS</dt>        <dd id="fps">-</dd>
-        <dt>CPU</dt>        <dd id="cpu">-</dd>
-        <dt>メモリ</dt>      <dd id="memory">-</dd>
-        <dt>手</dt>         <dd id="hand">-</dd>
-        <dt>ジェスチャー</dt> <dd id="gesture">-</dd>
-        <dt>方向</dt>        <dd id="direction">-</dd>
-        <dt>反転</dt>        <dd id="flip">-</dd>
-    </dl>
+    <!-- タブ：ボタンを押すと、同じ data-tab の名前のページだけ表示する -->
+    <nav class="tabs">
+        <button type="button" data-tab="status" class="active">状態</button>
+        <button type="button" data-tab="camera">カメラ</button>
+        <button type="button" data-tab="other">家・効果音</button>
+        <button type="button" data-tab="log">ログ</button>
+    </nav>
 
-    <h2>設定</h2>
-    <form id="settings-form">読み込み中…</form>
-    <p id="settings-message"></p>
+    <section class="tab-page" id="tab-status">
+        <dl>
+            <dt>FPS</dt>        <dd id="fps">-</dd>
+            <dt>CPU</dt>        <dd id="cpu">-</dd>
+            <dt>メモリ</dt>      <dd id="memory">-</dd>
+            <dt>手</dt>         <dd id="hand">-</dd>
+            <dt>ジェスチャー</dt> <dd id="gesture">-</dd>
+            <dt>方向</dt>        <dd id="direction">-</dd>
+            <dt>反転</dt>        <dd id="flip">-</dd>
+        </dl>
+    </section>
 
-    <h2>ログ</h2>
-    <pre id="log"></pre>
+    <!-- カメラと家・効果音は1つのフォーム。どちらのタブの「保存」でも全部まとめて送る -->
+    <form id="settings-form">
+        <section class="tab-page" id="tab-camera" hidden>
+            <div id="camera-settings">読み込み中…</div>
+            <button type="submit">保存</button>
+        </section>
 
-    <h3>ログファイル</h3>
-    <ul id="log-files"></ul>
-    <button id="delete-all-logs" type="button">いま以外のログをすべて削除</button>
+        <section class="tab-page" id="tab-other" hidden>
+            <div id="other-settings">読み込み中…</div>
+            <button type="submit">保存</button>
+        </section>
+        <p id="settings-message"></p>
+    </form>
+
+    <section class="tab-page" id="tab-log" hidden>
+        <pre id="log"></pre>
+        <!-- コマンド入力(help で一覧)。Enterで送信 -->
+        <form id="command-form">
+            <input id="command-input" type="text" placeholder="コマンド（help で一覧）" autocomplete="off" autocapitalize="off">
+            <button type="submit">実行</button>
+        </form>
+
+        <h3>ログファイル</h3>
+        <ul id="log-files"></ul>
+        <button id="delete-all-logs" type="button">いま以外のログをすべて削除</button>
+    </section>
 
     <script src="/app.js"></script>
 </body>

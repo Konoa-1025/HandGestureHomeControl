@@ -75,27 +75,59 @@ function makeInput(name, type, value) {
     return input;
 }
 
+let selectedSource = 0; // カメラタブで選んでいる接続先(何番目か)。保存後に読み直しても同じものを開く
+
+function showSource(index) {
+    // 接続先の枠は全部作っておき、選んだものだけ表示する(切り替えても入力した値が消えない)
+    selectedSource = index;
+    document.querySelectorAll(".source-box").forEach((box, i) => {
+        box.hidden = (i !== index);
+    });
+}
+
 async function loadSettings() {
-    const form = document.getElementById("settings-form");
+    const cameraArea = document.getElementById("camera-settings");
+    const otherArea = document.getElementById("other-settings");
     try {
         const res = await fetch("/api/settings");
         loadedSettings = await res.json();
     } catch (error) {
-        form.textContent = "設定を読み込めません";
+        cameraArea.textContent = "設定を読み込めません";
+        otherArea.textContent = "設定を読み込めません";
         return;
     }
 
     const config = loadedSettings.user_config;
     const options = loadedSettings.options;
-    form.textContent = "";
+    cameraArea.textContent = "";
+    otherArea.textContent = "";
 
-    addRow(form, "反転（すぐ反映）", makeSelect("flip", options.flip, config.camera.flip));
-    addRow(form, "ECHONETの家", makeSelect("device_map_csv", options.echonet, config.echonet.device_map_csv));
-    addRow(form, "効果音", makeSelect("sound", options.sound, config.sound.type));
+    // ---- 家・効果音タブ ----
+    addRow(otherArea, "ECHONETの家", makeSelect("device_map_csv", options.echonet, config.echonet.device_map_csv));
+    addRow(otherArea, "効果音", makeSelect("sound", options.sound, config.sound.type));
+
+    // ---- カメラタブ ----
+    addRow(cameraArea, "反転（全カメラ共通・すぐ反映）", makeSelect("flip", options.flip, config.camera.flip));
+
+    // どの接続先を編集するか選ぶ
+    const sources = config.camera.sources;
+    if (selectedSource >= sources.length) selectedSource = 0;
+
+    const chooser = document.createElement("select");
+    sources.forEach((source, i) => {
+        const item = document.createElement("option");
+        item.value = i;
+        item.textContent = `${source.display_name}（${source.id} / ${source.type}）${source.enabled ? " ●使用中" : ""}`;
+        chooser.appendChild(item);
+    });
+    chooser.value = selectedSource;
+    chooser.addEventListener("change", () => showSource(Number(chooser.value)));
+    addRow(cameraArea, "接続先", chooser);
 
     // 接続先：1つずつ枠を作る
-    config.camera.sources.forEach((source, i) => {
+    sources.forEach((source, i) => {
         const box = document.createElement("fieldset");
+        box.className = "source-box";
         const legend = document.createElement("legend");
         legend.textContent = `${source.id} / ${source.type}`;
         box.appendChild(legend);
@@ -113,13 +145,9 @@ async function loadSettings() {
                 addRow(box, key, makeInput(`source-${i}-conn-${key}`, "text", source.connection[key]));
             }
         }
-        form.appendChild(box);
+        cameraArea.appendChild(box);
     });
-
-    const button = document.createElement("button");
-    button.type = "submit";
-    button.textContent = "保存";
-    form.appendChild(button);
+    showSource(selectedSource);
 }
 
 document.getElementById("settings-form").addEventListener("submit", async (event) => {
@@ -149,13 +177,64 @@ document.getElementById("settings-form").addEventListener("submit", async (event
     setTimeout(loadSettings, 1000);
 });
 
-// ---------- 再起動 ----------
+// ---------- タブ ----------
+
+document.querySelectorAll(".tabs button").forEach((button) => {
+    button.addEventListener("click", () => {
+        const name = button.dataset.tab; // data-tab="camera" → "camera"
+        document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === button));
+        document.querySelectorAll(".tab-page").forEach((page) => {
+            page.hidden = (page.id !== "tab-" + name);
+        });
+    });
+});
+
+// ---------- 再起動・停止 ----------
 
 document.getElementById("restart-button").addEventListener("click", async () => {
     if (!confirm("再起動しますか？")) return;
     await postJson("/api/restart", {});
     // 再起動後に開き直す
     setTimeout(() => location.reload(), 5000);
+});
+
+document.getElementById("stop-button").addEventListener("click", async () => {
+    if (!confirm("停止しますか？（もう一度動かすには、本体で main.py を起動し直す必要があります）")) return;
+    await postJson("/api/stop", {});
+});
+
+// ---------- コマンド ----------
+
+const commandHistory = []; // 打ったコマンド(↑↓で呼び出す)
+let historyIndex = 0;
+
+document.getElementById("command-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = document.getElementById("command-input");
+    const text = input.value.trim();
+    if (text === "") return;
+
+    commandHistory.push(text);
+    historyIndex = commandHistory.length;
+    input.value = "";
+    // 結果はログに出るので、ここでは送るだけ
+    await postJson("/api/command", { text: text });
+    // 送ったらログの一番下を見る
+    const pre = document.getElementById("log");
+    setTimeout(() => { pre.scrollTop = pre.scrollHeight; }, 1100);
+});
+
+document.getElementById("command-input").addEventListener("keydown", (event) => {
+    const input = event.target;
+    if (event.key === "ArrowUp" && historyIndex > 0) {
+        historyIndex -= 1;
+        input.value = commandHistory[historyIndex];
+        event.preventDefault();
+    } else if (event.key === "ArrowDown" && historyIndex < commandHistory.length) {
+        historyIndex += 1;
+        input.value = commandHistory[historyIndex] || "";
+        event.preventDefault();
+    }
 });
 
 // ---------- ログ ----------

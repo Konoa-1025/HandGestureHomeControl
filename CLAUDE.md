@@ -61,6 +61,8 @@ main.py
   - 反転はすぐ反映。接続先・ECHONET の家・効果音は保存して再起動で反映
   - パスワードは画面に表示しない（変えるときだけ入力）
 - [x] 再起動：「再起動が必要です」の表示＋再起動ボタン（`/api/restart`）。main が受け取り、止めてから `os.execv` で起動し直す
+- [x] 停止・再起動ボタン（`/api/stop`・`/api/restart`、常に表示）。main の `handle_change()` が "stop" / "restart" を返してループを抜ける
+- [x] コマンド：ログタブで入力 → `POST /api/command` → main が `Utils/commandHelper.parse()` で読み取って `handle_change()` で処理。help / status / cameras / flip / logs clear / restart / stop。シェルのコマンドは動かさない
 - [x] ログ：`logger.py` が `Data/logs/起動日時.log` に保存（1行ごとに書き出し）＋直近200行を web に表示。`/api/logs`・`/api/logs/file?name=`・`POST /api/logs/delete`（記録中のファイルは消せない）
 - [ ] 画面の項目を増やす：起動してからの時間、Cascade のモード、確定前のジェスチャー、指差しの角度と8方向の図、コンボ（家電・履歴・残り時間）、操作の記録（家電・アクション・成功/失敗・時刻、直近数件）
 - [ ] Codex が入れたものの取捨選択（下の一覧）

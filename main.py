@@ -4,6 +4,7 @@
 #! Python 3.11以上指定
 #? 役割：親,司令塔
 
+import copy
 import os
 import sys
 import time
@@ -12,6 +13,7 @@ art.tprint("HandGestureHC")
 
 import Utils.logger as p
 import Utils.configLoader as figload
+import Utils.commandHelper as commandHelper
 import Core.initializer as initializer
 
 import Managers.cameraManager as camera
@@ -28,37 +30,76 @@ import Managers.webManager as web
 
 
 
+def apply_user_config(old_config, new_config, status):
+    #?新しいユーザー設定を保存して、すぐ反映できるもの(反転)を反映する
+    figload.save_user_config(new_config)
+    camera.set_flip(new_config["camera"]["flip"]) #?反転はすぐ反映
+    status["flip"] = new_config["camera"]["flip"]
+
+    #?接続先・家・効果音が変わったら、再起動するまで反映されない
+    for keys in (("camera", "sources"), ("echonet", "device_map_csv"), ("sound", "type")):
+        if old_config[keys[0]][keys[1]] != new_config[keys[0]][keys[1]]:
+            status["restart_needed"] = True
+
+    web.publish_settings(figload.make_settings_view(new_config))
+    p.success("設定を保存しました")
+
+
+def handle_change(change, status):
+    #?スマホからの変更を1つ処理する。返り値："restart" / "stop" / None
+    if change["type"] == "settings":
+        old_config = figload.load_user_config()
+        new_config, reason = figload.merge_user_config(old_config, change["data"])
+        if new_config is None:
+            p.error(f"設定を変更できませんでした: {reason}")
+            return None
+        apply_user_config(old_config, new_config, status)
+
+    elif change["type"] == "flip":
+        old_config = figload.load_user_config()
+        new_config = copy.deepcopy(old_config)
+        new_config["camera"]["flip"] = change["value"]
+        apply_user_config(old_config, new_config, status)
+
+    elif change["type"] == "delete_log":
+        p.delete_log_file(change["name"])
+
+    elif change["type"] == "help":
+        for line in commandHelper.help_lines():
+            p.info(line)
+
+    elif change["type"] == "status":
+        p.info(f"FPS:{status['fps']} CPU:{status['cpu']}% メモリ:{status['memory']}% "
+               f"手:{status['hand']} ジェスチャー:{status['gesture']} 方向:{status['direction']} 反転:{status['flip']}")
+
+    elif change["type"] == "cameras":
+        for source in figload.load_user_config()["camera"]["sources"]:
+            mark = "●" if source.get("enabled") else "  "
+            p.info(f"{mark} {source.get('display_name')} ({source.get('id')} / {source.get('type')})") #!接続情報(パスワード)は出さない
+
+    elif change["type"] == "command":
+        #?ログ画面で打ったコマンド。commandHelperで読み取って、上と同じ形にしてからもう一度処理する
+        p.info(f"> {change['text']}")
+        command, reason = commandHelper.parse(change["text"])
+        if command is None:
+            p.warning(reason)
+            return None
+        return handle_change(command, status)
+
+    elif change["type"] in ("restart", "stop"):
+        p.info("再起動します" if change["type"] == "restart" else "停止します")
+        return change["type"]
+
+    return None
+
+
 def handle_web_changes(status):
-    #?スマホから届いた変更を処理する。再起動するときはTrueを返す
-    restart = False
-
+    #?スマホから届いた変更をすべて処理する。返り値："restart" / "stop" / None
     for change in web.get_changes():
-        if change["type"] == "settings":
-            old_config = figload.load_user_config()
-            new_config, reason = figload.merge_user_config(old_config, change["data"])
-            if new_config is None:
-                p.error(f"設定を変更できませんでした: {reason}")
-                continue
-
-            figload.save_user_config(new_config)
-            camera.set_flip(new_config["camera"]["flip"]) #?反転はすぐ反映
-            status["flip"] = new_config["camera"]["flip"]
-
-            #?接続先・家・効果音が変わったら、再起動するまで反映されない
-            for keys in (("camera", "sources"), ("echonet", "device_map_csv"), ("sound", "type")):
-                if old_config[keys[0]][keys[1]] != new_config[keys[0]][keys[1]]:
-                    status["restart_needed"] = True
-
-            web.publish_settings(figload.make_settings_view(new_config))
-            p.success("設定を保存しました")
-
-        elif change["type"] == "delete_log":
-            p.delete_log_file(change["name"])
-
-        elif change["type"] == "restart":
-            restart = True
-
-    return restart
+        result = handle_change(change, status)
+        if result is not None:
+            return result #!再起動・停止のときは、残りの変更は処理しない
+    return None
 
 
 def main():
@@ -83,7 +124,7 @@ def main():
 
     #?webに渡す状態。ループの中で書き換えていく
     status = {"fps": 0.0, "cpu": None, "memory": None, "hand": False, "gesture": None, "direction": None,
-              "flip": setting_config["camera"]["flip"], "restart_needed": False}
+                "flip": setting_config["camera"]["flip"], "restart_needed": False}
     last_loop_time = time.monotonic()
 
     try:
@@ -91,8 +132,9 @@ def main():
             #!前のループで集めた状態をwebに渡す。
 
             web.publish_status(status)
-            if handle_web_changes(status): #?スマホからの変更(設定・ログ削除・再起動)
-                restart = True
+            web_result = handle_web_changes(status) #?スマホからの変更(設定・ログ削除・コマンド・再起動・停止)
+            if web_result is not None:
+                restart = (web_result == "restart")
                 break
             now = time.monotonic()
             status["fps"] = round(1 / (now - last_loop_time), 1) if now >last_loop_time else 0.0
