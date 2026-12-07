@@ -99,5 +99,14 @@
     "data": {
         "send_interval_seconds": 0.5,
         "application": { "version": "1.0.0", "git_commit": null }
+    },
+    "web": {
+        "host": "0.0.0.0",
+        "port": 8080
+    },
+    "preview": {
+        "width": 960,
+        "stream_fps": 10,
+        "jpeg_quality": 70
     }
 }

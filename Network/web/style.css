@@ -4,3 +4,4 @@ body { font-family: sans-serif; margin: 16px; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
 dt { color: #888; }
 dd { margin: 0; font-weight: bold; }
+#video { width: 100%; background: #000; aspect-ratio: 16 / 9; }

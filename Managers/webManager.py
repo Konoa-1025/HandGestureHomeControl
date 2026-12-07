@@ -10,6 +10,8 @@ import Network.webServer as webServer
 
 lock = threading.Lock()
 latest_status = {}
+latest_frame = None #?最新のJPEG
+frame_number = 0   #?何枚目か(新しいフレームかどうかを見分けるため)
 server = None
 
 
@@ -21,7 +23,7 @@ def Initialization(settings):
     try:
         host = settings["web"]["host"]
         port = settings["web"]["port"]
-        server = webServer.create_server(host, port, get_status)
+        server = webServer.create_server(host, port, get_status, get_frame)
 
     except KeyError as error:
         p.error(f"webの設定が見つかりません: {error}")
@@ -53,6 +55,20 @@ def get_status():
     #?webServer(別スレッド)から呼ばれる
     with lock:
         return latest_status
+
+def publish_frame(jpeg):
+    #?mainから呼ばれる。映像を置いておくだけ
+    global latest_frame, frame_number
+
+    with lock:
+        latest_frame = jpeg
+        frame_number += 1
+
+
+def get_frame():
+    #?webServer(別スレッド)から呼ばれる
+    with lock:
+        return frame_number, latest_frame
 
 
 def close():

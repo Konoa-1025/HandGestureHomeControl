@@ -68,7 +68,9 @@ def main():
             is_motion = cascade_result["is_motion"]
             cased_frame = cascade_result["cased_frame"]
 
-            preview.show_frame_detail(cased_frame) #?プレビュー表示
+            jpeg = preview.make_jpeg(cased_frame) #?スマホに送る映像
+            if jpeg is not None:
+                web.publish_frame(jpeg)
             if not is_motion and not last_is_hand: #!人がいないかつ手が映っていないならモデルに投げない
                 continue
 
