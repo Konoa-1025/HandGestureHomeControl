@@ -12,6 +12,8 @@ lock = threading.Lock()
 latest_status = {}
 latest_frame = None #?最新のJPEG
 frame_number = 0   #?何枚目か(新しいフレームかどうかを見分けるため)
+latest_settings = {} #?設定画面に見せるもの(パスワードなし)
+pending_changes = [] #?スマホから届いて、まだmainが受け取っていない変更
 server = None
 
 
@@ -23,7 +25,14 @@ def Initialization(settings):
     try:
         host = settings["web"]["host"]
         port = settings["web"]["port"]
-        server = webServer.create_server(host, port, get_status, get_frame)
+        server = webServer.create_server(host, port, {
+            "get_status": get_status,
+            "get_frame": get_frame,
+            "get_settings": get_settings,
+            "get_logs": get_logs,
+            "read_log_file": p.read_log_file,
+            "put_change": put_change,
+        })
 
     except KeyError as error:
         p.error(f"webの設定が見つかりません: {error}")
@@ -69,6 +78,41 @@ def get_frame():
     #?webServer(別スレッド)から呼ばれる
     with lock:
         return frame_number, latest_frame
+
+
+def publish_settings(settings_view):
+    #?mainから呼ばれる。設定画面に見せるものを置いておく
+    global latest_settings
+
+    with lock:
+        latest_settings = settings_view
+
+
+def get_settings():
+    #?webServer(別スレッド)から呼ばれる
+    with lock:
+        return latest_settings
+
+
+def get_logs():
+    #?webServer(別スレッド)から呼ばれる。ロックはlogger.pyの中にある
+    return {"lines": p.get_recent_logs(), "files": p.list_log_files()}
+
+
+def put_change(change):
+    #?webServer(別スレッド)から呼ばれる。変更を置いておくだけ。実際に変えるのはmain
+    with lock:
+        pending_changes.append(change)
+
+
+def get_changes():
+    #?mainから呼ばれる。届いている変更をすべて受け取って、空にする
+    global pending_changes
+
+    with lock:
+        changes = pending_changes
+        pending_changes = []
+    return changes
 
 
 def close():

@@ -4,6 +4,8 @@
 #! Python 3.11以上指定
 #? 役割：親,司令塔
 
+import os
+import sys
 import time
 import art
 art.tprint("HandGestureHC")
@@ -26,21 +28,62 @@ import Managers.webManager as web
 
 
 
+def handle_web_changes(status):
+    #?スマホから届いた変更を処理する。再起動するときはTrueを返す
+    restart = False
+
+    for change in web.get_changes():
+        if change["type"] == "settings":
+            old_config = figload.load_user_config()
+            new_config, reason = figload.merge_user_config(old_config, change["data"])
+            if new_config is None:
+                p.error(f"設定を変更できませんでした: {reason}")
+                continue
+
+            figload.save_user_config(new_config)
+            camera.set_flip(new_config["camera"]["flip"]) #?反転はすぐ反映
+            status["flip"] = new_config["camera"]["flip"]
+
+            #?接続先・家・効果音が変わったら、再起動するまで反映されない
+            for keys in (("camera", "sources"), ("echonet", "device_map_csv"), ("sound", "type")):
+                if old_config[keys[0]][keys[1]] != new_config[keys[0]][keys[1]]:
+                    status["restart_needed"] = True
+
+            web.publish_settings(figload.make_settings_view(new_config))
+            p.success("設定を保存しました")
+
+        elif change["type"] == "delete_log":
+            p.delete_log_file(change["name"])
+
+        elif change["type"] == "restart":
+            restart = True
+
+    return restart
+
+
 def main():
+    #?返り値：再起動するならTrue
+    restart = False
     wait_point_release = False
     last_is_hand = False
     setting_config = figload.load_setting_config() #?設定の読み込み
     if not initializer.Managers_initialize(setting_config): #?初期化
         p.error("初期化に失敗しました")
+        web.close() #!webManagerまで初期化できていた場合、ポートを解放する
         return False
+
+    #?設定画面に見せるもの(パスワードなし)
+    web.publish_settings(figload.make_settings_view(figload.load_user_config()))
 
     #?カメラの起動
     if not camera.start_camera():
             p.error("カメラを1台も開くことができませんでした")
+            web.close()
             return False
 
     #?webに渡す状態。ループの中で書き換えていく
-    status = {"fps": 0.0, "cpu": None, "memory": None, "hand": False, "gesture": None, "direction": None}
+    status = {"fps": 0.0, "cpu": None, "memory": None, "hand": False, "gesture": None, "direction": None,
+              "flip": setting_config["camera"]["flip"], "restart_needed": False}
     last_loop_time = time.monotonic()
 
     try:
@@ -48,6 +91,9 @@ def main():
             #!前のループで集めた状態をwebに渡す。
 
             web.publish_status(status)
+            if handle_web_changes(status): #?スマホからの変更(設定・ログ削除・再起動)
+                restart = True
+                break
             now = time.monotonic()
             status["fps"] = round(1 / (now - last_loop_time), 1) if now >last_loop_time else 0.0
             last_loop_time = now
@@ -144,7 +190,19 @@ def main():
 
     finally:
         web.close()
+        camera.stop_camera()
         p.debug("終わり")
 
+    return restart
+
 if __name__ == "__main__":
-    main()
+    p.start_log_file() #?起動から停止までのログを Data/logs/ に保存する
+    try:
+        restart = main()
+    finally:
+        p.close_log_file()
+
+    if restart:
+        #?自分自身を同じ引数で起動し直す(プロセスごと入れ替わる)
+        print("再起動します")
+        os.execv(sys.executable, [sys.executable] + sys.argv)

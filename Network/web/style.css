@@ -5,3 +5,14 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
 dt { color: #888; }
 dd { margin: 0; font-weight: bold; }
 #video { width: 100%; background: #000; aspect-ratio: 16 / 9; }
+
+/* 設定 */
+#settings-form label { display: block; margin: 6px 0; }
+#settings-form input[type="text"], #settings-form input[type="password"], #settings-form select { width: 100%; box-sizing: border-box; }
+fieldset { margin: 8px 0; }
+button { padding: 6px 12px; }
+#restart-box { background: #fff3cd; padding: 8px; }
+
+/* ログ */
+#log { background: #111; color: #ddd; padding: 8px; font-size: 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; }
+#log-files li { margin: 4px 0; }

@@ -1,14 +1,22 @@
 
 #? Utils/logger.py
 #? Norifumi Konndo
-#? 役割：ログ出力
+#? 役割：ログ出力（画面・ファイル・web用の直近ログ）
 
 from datetime import datetime
+from pathlib import Path
+import collections
 import inspect
 import os
 import threading
 
-_print_lock = threading.Lock()
+_print_lock = threading.Lock() #!webServer(別スレッド)からも読むので、ログの中身はこのロックの中でさわる
+
+_LOG_DIR = Path(__file__).resolve().parent.parent / "Data" / "logs" #?ログファイルの置き場所
+_RECENT_MAX = 200 #?webに見せる直近ログの行数
+_recent_logs = collections.deque(maxlen=_RECENT_MAX) #?古いものから自動で消える入れ物
+_log_file = None      #?いま書き込んでいるファイル
+_log_file_name = None #?そのファイル名（削除させないために覚えておく）
 
 def now():
     return datetime.now().strftime("%H:%M:%S")
@@ -158,6 +166,9 @@ def _log(level, text, source=None, research=False):
 
     with _print_lock:
         print(console_message)
+        _recent_logs.append(tcp_message) #?色なしの文字をwebとファイルに使う
+        if _log_file is not None:
+            _log_file.write(tcp_message + "\n")
 
     #! tcp通信関数
     #if research:
@@ -217,3 +228,86 @@ def research_error(text, source=None):
 
 def clear():
     os.system("cls" if os.name == "nt" else "clear")
+
+
+#?---------- ログファイル ----------
+
+def start_log_file():
+    #?起動時に1回呼ぶ。起動した日時の名前でファイルを作る
+    global _log_file, _log_file_name
+
+    _LOG_DIR.mkdir(parents=True, exist_ok=True)
+    name = datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + ".log"
+
+    #!buffering=1：1行ごとにファイルへ書き出す（途中で落ちてもそこまでのログが残る）
+    new_file = open(_LOG_DIR / name, "a", encoding="utf-8", buffering=1)
+
+    with _print_lock:
+        _log_file = new_file
+        _log_file_name = name
+
+
+def close_log_file():
+    #?停止時に呼ぶ
+    global _log_file
+
+    with _print_lock:
+        if _log_file is not None:
+            _log_file.close()
+            _log_file = None
+
+
+def get_recent_logs():
+    #?webServer(別スレッド)から呼ばれる。直近のログを新しいリストにして返す
+    with _print_lock:
+        return list(_recent_logs)
+
+
+def list_log_files():
+    #?ログファイルの一覧（新しい順）
+    if not _LOG_DIR.exists():
+        return []
+
+    files = []
+    for path in sorted(_LOG_DIR.glob("*.log"), reverse=True):
+        files.append({
+            "name": path.name,
+            "size": path.stat().st_size,
+            "current": path.name == _log_file_name, #?いま書いているファイルか
+        })
+    return files
+
+
+def _find_log_file(name):
+    #!一覧にある名前だけを受け付ける（"../user_config.json" のような名前で、ほかのファイルを読まれたり消されたりしないように）
+    for path in _LOG_DIR.glob("*.log"):
+        if path.name == name:
+            return path
+    return None
+
+
+def read_log_file(name):
+    path = _find_log_file(name)
+    if path is None:
+        return None
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def delete_log_file(name):
+    #?name に "all" を渡すと、いま書いているもの以外をすべて消す
+    if name == "all":
+        targets = [path for path in _LOG_DIR.glob("*.log") if path.name != _log_file_name]
+    else:
+        path = _find_log_file(name)
+        if path is None:
+            warning(f"ログファイルが見つかりません: {name}")
+            return False
+        if path.name == _log_file_name:
+            warning("いま書き込んでいるログファイルは削除できません")
+            return False
+        targets = [path]
+
+    for path in targets:
+        path.unlink()
+    info(f"ログファイルを{len(targets)}件削除しました")
+    return True

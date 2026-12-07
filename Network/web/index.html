@@ -12,6 +12,10 @@
     <h1>HGHC</h1>
     <p id="connection">接続中…</p>
 
+    <p id="restart-box" hidden>
+        再起動が必要です <button id="restart-button" type="button">再起動</button>
+    </p>
+
     <img id="video" src="/stream.mjpg" alt="カメラ映像">
 
     <dl>
@@ -21,7 +25,19 @@
         <dt>手</dt>         <dd id="hand">-</dd>
         <dt>ジェスチャー</dt> <dd id="gesture">-</dd>
         <dt>方向</dt>        <dd id="direction">-</dd>
+        <dt>反転</dt>        <dd id="flip">-</dd>
     </dl>
+
+    <h2>設定</h2>
+    <form id="settings-form">読み込み中…</form>
+    <p id="settings-message"></p>
+
+    <h2>ログ</h2>
+    <pre id="log"></pre>
+
+    <h3>ログファイル</h3>
+    <ul id="log-files"></ul>
+    <button id="delete-all-logs" type="button">いま以外のログをすべて削除</button>
 
     <script src="/app.js"></script>
 </body>

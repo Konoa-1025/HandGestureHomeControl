@@ -1,13 +1,20 @@
 
 #? Utils/configLoader.py
 #? Norifumi Konndo
+#? 役割：設定ファイルの読み込み・保存
+import copy
 import json
+import os
 from pathlib import Path
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _CONFIG_DIR = _BASE_DIR / "Data" / "config"
 _SETUP_CONFIG_PATH = _CONFIG_DIR / "setup_config.json" #?開発者用（プログラムの動きに関わる設定）
 _USER_CONFIG_PATH = _CONFIG_DIR / "user_config.json"   #?ユーザー用（接続先・反転・効果音）
+_ECHONET_DIR = _BASE_DIR / "Data" / "echonet"
+
+FLIP_TYPES = ["none", "horizontal", "vertical", "both"]
+SOUND_TYPES = ["magic", "normal", "silent"] #!Feedback/sound.py の supported_sound_types と合わせる
 
 
 def read_json(path):
@@ -31,3 +38,104 @@ def load_setting_config():
     config["feedback"]["sound"]["type"] = user_config["sound"]["type"]
 
     return config
+
+#?---------- ユーザー設定の変更（web から） ----------
+
+def load_user_config():
+    return read_json(_USER_CONFIG_PATH)
+
+
+def save_user_config(user_config):
+    #!いったん .tmp に書き終えてから入れ替える（書いている途中で落ちても、元のファイルが壊れない）
+    tmp_path = _USER_CONFIG_PATH.with_name(_USER_CONFIG_PATH.name + ".tmp")
+    with open(tmp_path, "w", encoding="utf-8") as _file:
+        json.dump(user_config, _file, ensure_ascii=False, indent=4)
+    os.replace(tmp_path, _USER_CONFIG_PATH)
+
+
+def list_echonet_maps():
+    #?Data/echonet/〇〇/echonetMap.csv の一覧（＝選べる家）
+    paths = _ECHONET_DIR.glob("*/echonetMap.csv")
+    return sorted(path.relative_to(_BASE_DIR).as_posix() for path in paths)
+
+
+def hide_passwords(user_config):
+    #!webに出すときはパスワードを空にする（元の辞書は変えない）
+    safe_config = copy.deepcopy(user_config)
+    for source in safe_config["camera"]["sources"]:
+        connection = source.get("connection", {})
+        if "password" in connection:
+            connection["password"] = ""
+    return safe_config
+
+
+def make_settings_view(user_config):
+    #?webの設定画面に渡すもの：今の設定（パスワードなし）と選択肢
+    return {
+        "user_config": hide_passwords(user_config),
+        "options": {
+            "flip": FLIP_TYPES,
+            "sound": SOUND_TYPES,
+            "echonet": list_echonet_maps(),
+        },
+    }
+
+
+def merge_user_config(old_config, new_config):
+    #?webから来た設定を確かめて、新しい user_config を作る
+    #?返り値：(新しい設定, None) か、だめなら (None, 理由)
+    try:
+        flip = new_config["camera"]["flip"]
+        new_sources = new_config["camera"]["sources"]
+        device_map_csv = new_config["echonet"]["device_map_csv"]
+        sound_type = new_config["sound"]["type"]
+    except (KeyError, TypeError):
+        return None, "設定の形が正しくありません"
+
+    if flip not in FLIP_TYPES:
+        return None, f"反転の設定が正しくありません: {flip}"
+    if sound_type not in SOUND_TYPES:
+        return None, f"効果音の種類が正しくありません: {sound_type}"
+    if device_map_csv != old_config["echonet"]["device_map_csv"] and device_map_csv not in list_echonet_maps():
+        return None, f"ECHONETの家が見つかりません: {device_map_csv}"
+
+    merged = copy.deepcopy(old_config)
+    old_sources = merged["camera"]["sources"]
+    if not isinstance(new_sources, list) or len(new_sources) != len(old_sources):
+        return None, "接続先の数が変わっています"
+
+    merged["camera"]["flip"] = flip
+    merged["echonet"]["device_map_csv"] = device_map_csv
+    merged["sound"]["type"] = sound_type
+
+    #?接続先は「何番目か」で対応させる。id・type は変えない
+    for old_source, new_source in zip(old_sources, new_sources):
+        if not isinstance(new_source, dict):
+            return None, "接続先の形が正しくありません"
+
+        old_source["enabled"] = bool(new_source.get("enabled", old_source.get("enabled", False)))
+        old_source["display_name"] = str(new_source.get("display_name", old_source.get("display_name", "")))
+
+        old_connection = old_source.get("connection", {})
+        new_connection = new_source.get("connection") or {}
+
+        #!もとからある項目だけ変えられる（知らない項目は増やさない）
+        for key in old_connection:
+            if key not in new_connection:
+                continue
+            value = new_connection[key]
+
+            if key == "password" and value == "":
+                continue #?空のときは「変えない」
+
+            if key == "device_id":
+                try:
+                    value = int(value)
+                except (TypeError, ValueError):
+                    return None, f"device_idは数字にしてください: {value}"
+            else:
+                value = str(value)
+
+            old_connection[key] = value
+
+    return merged, None

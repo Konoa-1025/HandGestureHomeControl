@@ -8,10 +8,12 @@
 import json
 import time
 from pathlib import Path
+from urllib.parse import urlparse, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 BOUNDARY = "frame" #?MJPEGの区切り線の名前
+MAX_BODY = 100_000 #!POSTで受け取る大きさの上限(バイト)
 
 #?URL → (返すファイル, 種類)
 FILES = {
@@ -22,27 +24,85 @@ FILES = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    get_status = None #?webManagerから渡される「状態を返す関数」
-    get_frame = None  #?webManagerから渡される「映像を返す関数」
+    functions = {} #?webManagerから渡される関数(get_status, get_frame, get_settings, get_logs, read_log_file, put_change)
+
     def do_GET(self):
+        url = urlparse(self.path) #?"/api/logs/file?name=xxx" を、パスとクエリ(?の後ろ)に分ける
+        path = url.path
+
         #?/api/status：状態をJSONで返す
-        if self.path == "/api/status":
-            status = Handler.get_status()
-            body = json.dumps(status, ensure_ascii=False).encode("utf-8")
-            self.send_body(200, "application/json; charset=utf-8", body)
+        if path == "/api/status":
+            self.send_json(200, Handler.functions["get_status"]())
+
+        #?/api/settings：今の設定(パスワードなし)と選択肢
+        elif path == "/api/settings":
+            self.send_json(200, Handler.functions["get_settings"]())
+
+        #?/api/logs：直近のログとログファイルの一覧
+        elif path == "/api/logs":
+            self.send_json(200, Handler.functions["get_logs"]())
+
+        #?/api/logs/file?name=xxx.log：ログファイルの中身
+        elif path == "/api/logs/file":
+            name = parse_qs(url.query).get("name", [""])[0]
+            text = Handler.functions["read_log_file"](name)
+            if text is None:
+                self.send_body(404, "text/plain; charset=utf-8", "Not Found".encode("utf-8"))
+            else:
+                self.send_body(200, "text/plain; charset=utf-8", text.encode("utf-8"))
 
         #?/stream.mjpg：映像を送り続ける
-        elif self.path == "/stream.mjpg":
+        elif path == "/stream.mjpg":
             self.send_stream()
 
         #?画面のファイルを返す
-        elif self.path in FILES:
-            file_name, content_type = FILES[self.path]
+        elif path in FILES:
+            file_name, content_type = FILES[path]
             body = (WEB_DIR / file_name).read_bytes()
             self.send_body(200, content_type, body)
 
         else:
             self.send_body(404, "text/plain; charset=utf-8", "Not Found".encode("utf-8"))
+
+    def do_POST(self):
+        #?スマホからの変更。ここでは「置いておく」だけで、実際に変えるのはmain
+        path = urlparse(self.path).path
+        data = self.read_json()
+
+        if data is None or not isinstance(data, dict):
+            self.send_json(400, {"ok": False, "message": "JSONが正しくありません"})
+            return
+
+        if path == "/api/settings":
+            change = {"type": "settings", "data": data}
+        elif path == "/api/logs/delete" and isinstance(data.get("name"), str):
+            change = {"type": "delete_log", "name": data["name"]}
+        elif path == "/api/restart":
+            change = {"type": "restart"}
+        else:
+            self.send_json(404, {"ok": False, "message": "Not Found"})
+            return
+
+        Handler.functions["put_change"](change)
+        #?202：受け付けた(まだ反映はしていない)
+        self.send_json(202, {"ok": True})
+
+    def read_json(self):
+        #?POSTの本文を読んでJSONにする。だめならNone
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return None
+        if length <= 0 or length > MAX_BODY:
+            return None
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return None
+
+    def send_json(self, code, data):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_body(code, "application/json; charset=utf-8", body)
 
     def send_body(self, code, content_type, body):
         self.send_response(code)
@@ -62,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             while True:
-                number, jpeg = Handler.get_frame()
+                number, jpeg = Handler.functions["get_frame"]()
 
                 #?まだ新しいフレームがないときは少し待つ
                 if jpeg is None or number == last_number:
@@ -85,7 +145,6 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def create_server(host, port, get_status, get_frame):
-    Handler.get_status = get_status
-    Handler.get_frame = get_frame
+def create_server(host, port, functions):
+    Handler.functions = functions
     return ThreadingHTTPServer((host, port), Handler)
