@@ -31,16 +31,26 @@
  
 ```mermaid
 flowchart LR
-    A[カメラ映像] --> B[カスケード処理<br>動き検出・解像度調整]
-    B --> C[手のランドマーク推論<br>MediaPipe / PipeTRT]
-    C --> D[ジェスチャー判定<br>＋安定化]
-    D --> E{コンボ中?}
-    E -- いいえ --> F[指差しで家電を選択]
-    F --> E
-    E -- はい --> G[コンボ照合]
-    G --> H[ECHONET Liteで家電を操作]
-    G --> I[音・LEDでフィードバック]
+    A[Camera] --> B[Cascade]
+    B --> C[Hand Landmarks]
+    C --> D[Gesture]
+    D --> E{Combo?}
+    E -- No --> F[Select Device]
+    E -- Yes --> G[Match Combo]
+    G --> H[ECHONET Lite]
+    G --> I[Sound / LED]
 ```
+ 
+| ステップ | 内容 |
+| --- | --- |
+| Camera | Webカメラまたは動画から映像を取得 |
+| Cascade | 動きを検出し、負荷に合わせて解像度を調整 |
+| Hand Landmarks | MediaPipe / PipeTRT で手の関節位置を推論 |
+| Gesture | 手の形を判定し、複数フレームで安定化 |
+| Select Device | 指差しで操作する家電を選択し、コンボを開始 |
+| Match Combo | ジェスチャーの並びをコンボ定義と照合 |
+| ECHONET Lite | 家電に操作コマンドを送信 |
+| Sound / LED | 選択・成功・キャンセルを知らせる |
  
 ## 操作例
  
