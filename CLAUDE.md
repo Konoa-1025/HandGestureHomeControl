@@ -75,13 +75,20 @@ main.py
   - 状態の記録：`experimentManager.start_status_log()`。1秒ごとに FPS・CPU・メモリ・Cascade・手・録画中か・backend・OS を `Data/experiments/日時_status.csv` へ
   - コンボ実験のお題は、方向がある家電のコンボだけ（main の `make_experiment_combo_list()`。TEST を外すため）
 - [ ] Jetson で確認（Python 3.8 + PipeTRT、スマホで見ながら）
+  - [x] 2026-12-14：モニター購入。`requirements.txt`（Mac）/ `requirements_jetson.txt`（Jetson）を作成。Jetson は `python3 -m venv --system-site-packages .venv`（JetPack の cv2・numpy・tensorrt を使うため）。uv の 3.8.20 で入ることを確認
+  - Jetson のバージョン（venv から見えたもの）：cv2 5.0.0・numpy 1.17.4・TensorRT 8.5.2.2。cv2 は JetPack 標準（4.5 系）ではないので、pip で入れたものの可能性あり（`cv2.__file__` で確認）
+  - [x] 起動できた。`setup_config` の `model.backend` を `pipetrt` にして、mediapipe 6fps → PipeTRT 26fps。Web カメラ（ロジクール）は `user_config` の `connection` に width/height/fps を書かないと 1280×720・60fps（720p60 のままがおすすめ。PipeTRT に渡すときは縮めるので）
+  - [ ] BGR：PipeTRT の `detect()` は BGR を受け取り中で RGB に変える。Cascade が RGB にしているので二重に変わっていた → `Models/pipetrt/highmodel.py` の `detect()` の直前で RGB→BGR に戻した（2026-12-14、Jetson で精度は未確認）
+  - CPU がボトルネック（電源 MODE_20W_6CORE・jetson_clocks 済み、全コア 85〜100%、GPU 0〜7%、HGHC が 260%）
+  - [ ] **一時的に main.py に時間の計測を入れている**（`lap()` / `report_timing()`、`#!計測` で検索）。5秒ごとに `[計測]` で区間ごとの平均 ms をログに出す。原因が分かったら消す
+  - PipeTRT v0.1.2 は手を1つだけ検出、右手左手の判定なし、自動でトラッキング（4.7 の右手左手の実験に関係）
 - [ ] 実験とレポートの「結果」の章 → main にマージ
   - 2026-12-14 決定：「結果」の小項目は全部はやらない。**A を先にやり、時間が余れば C**。B は動作確認（スクショ＋文章）、D は「今後の課題」に回す
     - A（測る）：4.6(2)(3)(4) ジェスチャー成功率・誤認識・未認識／4.8(2)(3)(4) 家電ごとの選択成功率・間違い・時間／4.9(1)〜(5) コンボの成立・キャンセル、(8) 日常動作での誤作動／4.10(5)(6) 実機の動作・成功率／4.11(13) Jetson での動作／4.12(1)(5) 全体の FPS・CPU・メモリ
     - B（動作確認だけ）：4.1 全部、4.2(1)、4.3(1)〜(4)、4.4(1)、4.5(1)〜(3)、4.6(1)、4.10(1)〜(3)、4.11(3)(14)(15)
     - C（条件を変えて A を繰り返す、2〜3個）：4.7 から距離・明るさ・右手左手など
     - D（削る）：4.2(3)〜(7)、4.4(6)〜(9)、4.8(10)(11)、4.11(5)〜(8)、4.12(7)(8)(10)(11)、4.13、4.14
-  - 順番：モニター（ハードオフ）を買う → Jetson で起動・スマホで確認 → エラー（BGR・`np.bool`）を直す → Jetson で A（ジェスチャー → 指差し → コンボ → 誤作動）
+  - 順番：モニター（ハードオフ）を買う → Jetson で起動・スマホで確認 → エラー（BGR）を直す（済、精度は未確認） → Jetson で A（ジェスチャー → 指差し → コンボ → 誤作動）
   - 4.11 の表5〜9：3行目が「実験1 試行1」になっているが、本文から「実験2 試行1」のはず
 
 ## Codex が入れていたもの（main の 0e918a7 までの履歴にある。必要なら1つずつ説明してから戻す）
@@ -91,8 +98,8 @@ main.py
   - mediapipe の import を `Initialization()` の中に移す（Jetson で mediapipe なしでも起動できるように）
   - コンボの `next_input_at` を、手を受け付けたときだけ更新する（`timestamp` 引数と `expire()` は入れていない）
 - Jetson で決める：
-  - PipeTRT に渡す画像の RGB→BGR 変換（`Models/pipetrt/highmodel.py`）：PipeTRT の `detect()` が BGR を受け取るかを本人に確認
-  - TensorRT 8.5 と NumPy 1.24 の `np.bool` 対策：Jetson の NumPy が 1.24 以上なら必要
+  - ~~PipeTRT に渡す画像の RGB→BGR 変換~~ → BGR を受け取ると分かったので highmodel.py で戻した（2026-12-14）
+  - ~~TensorRT 8.5 と NumPy 1.24 の `np.bool` 対策~~ → Jetson の numpy は 1.17.4 なので不要（2026-12-14 確認）
 - これから決める：
   - EchonetLite の `close()`（受信スレッドを止める終了処理）
   - ポインティングモード（指差し先で家電を選ぶ）、畳の位置で家電を切り替える仕組み、録画映像のループ再生、experiments/

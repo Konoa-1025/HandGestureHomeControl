@@ -139,6 +139,36 @@ def make_home_view():
     }
 
 
+#! ===== 時間の計測(一時的。原因が分かったら消す) =====
+#?ループの中に lap("名前") を置くと、前の lap からそこまでの時間が「名前」の区間に足される
+#?5秒ごとに、1ループあたりの平均(ms)をログに出す。continueで飛ばされた区間は0として平均に入る
+timing_total = {}                         #?区間ごとの合計時間(秒)
+timing_count = 0                          #?何ループ分たまったか
+timing_last = time.perf_counter()         #?前の区切りの時刻
+timing_report_at = time.monotonic() + 5   #?次にログに出す時刻
+
+def lap(name):
+    global timing_last
+    now = time.perf_counter()
+    timing_total[name] = timing_total.get(name, 0.0) + (now - timing_last)
+    timing_last = now
+
+def report_timing():
+    global timing_total, timing_count, timing_report_at
+    timing_count += 1
+    if time.monotonic() < timing_report_at:
+        return
+    loop_ms = sum(timing_total.values()) / timing_count * 1000
+    text = " / ".join(
+        f"{name}:{total / timing_count * 1000:.1f}"
+        for name, total in timing_total.items()
+    )
+    p.info(f"[計測] 1ループ平均 {loop_ms:.1f}ms ({timing_count}回) 内訳(ms) {text}")
+    timing_total = {}
+    timing_count = 0
+    timing_report_at = time.monotonic() + 5
+#! ===== 時間の計測ここまで =====
+
 def main():
     #?返り値：再起動するならTrue
     restart = False
@@ -181,10 +211,14 @@ def main():
 
     try:
         while True:
+            lap("判定・家電など") #!計測：前のループのモデルの後〜ここまで(continueした区間もここに入る)
+            report_timing()       #!計測
+
             #!前のループで集めた状態をwebに渡す。
 
             web.publish_status(status)
             record.write_frame(status) #?録画：前のループの映像・手・状態を書く(publish_statusと同じ理由でループの最初)
+            lap("録画書き込み") #!計測
             web_result = handle_web_changes(status) #?スマホからの変更(設定・ログ削除・実験・再起動・停止)
             if web_result is not None:
                 restart = (web_result == "restart")
@@ -202,7 +236,9 @@ def main():
             status["record"] = record.get_info()
             experiment.status_log_process(status, record.is_recording()) #?状態の記録(1秒ごとにCSVへ)
 
+            lap("web・状態") #!計測
             front_frame = camera.read_frame("front")
+            lap("カメラ") #!計測
 
             #!メインカメラ
             if front_frame is None: #?フレーム取得失敗
@@ -210,6 +246,7 @@ def main():
                 continue
 
             cascade_result = cascade.cascade_process(front_frame,system.get_mem()) #?返り値：軽量化フレーム
+            lap("Cascade") #!計測
             if cascade_result is None:
                 continue
 
@@ -220,10 +257,12 @@ def main():
             jpeg = preview.make_jpeg(cased_frame) #?スマホに送る映像
             if jpeg is not None:
                 web.publish_frame(jpeg)
+            lap("JPEG") #!計測
             if not is_motion and not last_is_hand: #!人がいないかつ手が映っていないならモデルに投げない
                 continue
 
             hand_landmarks = model.model_process(cased_frame,system.get_cpu(),0) #?返り値：手の認識,ランドマーク位置
+            lap("モデル") #!計測
             last_is_hand = hand_landmarks["is_hand"]
             record.set_hands(hand_landmarks["hands"]) #?録画に描く手の点
             status["hand"] = last_is_hand

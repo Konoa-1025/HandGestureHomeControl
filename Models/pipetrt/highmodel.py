@@ -1,6 +1,7 @@
 #? Models/gpu/highModel.py
 #? Norifumi Kondo
 
+import cv2
 import pipetrt
 import Utils.logger as p
 
@@ -65,6 +66,10 @@ def run(frame):
         }
 
     try:
+        #?CascadeでRGBにしているが、PipeTRTはBGR(OpenCVのふつう)を受け取って中でRGBに変えるので、BGRに戻して渡す
+        #!戻さないと赤と青が逆の画像をモデルが見ることになり、精度が落ちる
+        frame = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
+
         result = hands_model.detect(frame)
 
         hands = []
