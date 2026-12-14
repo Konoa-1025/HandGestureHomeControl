@@ -4,7 +4,6 @@
 #! Python 3.11以上指定
 #? 役割：親,司令塔
 
-import copy
 import os
 import sys
 import time
@@ -13,7 +12,6 @@ art.tprint("HandGestureHC")
 
 import Utils.logger as p
 import Utils.configLoader as figload
-import Utils.commandHelper as commandHelper
 import Core.initializer as initializer
 
 import Managers.cameraManager as camera
@@ -56,36 +54,8 @@ def handle_change(change, status):
             return None
         apply_user_config(old_config, new_config, status)
 
-    elif change["type"] == "flip":
-        old_config = figload.load_user_config()
-        new_config = copy.deepcopy(old_config)
-        new_config["camera"]["flip"] = change["value"]
-        apply_user_config(old_config, new_config, status)
-
     elif change["type"] == "delete_log":
         p.delete_log_file(change["name"])
-
-    elif change["type"] == "help":
-        for line in commandHelper.help_lines():
-            p.info(line)
-
-    elif change["type"] == "status":
-        p.info(f"FPS:{status['fps']} CPU:{status['cpu']}% メモリ:{status['memory']}% "
-               f"手:{status['hand']} ジェスチャー:{status['gesture']} 方向:{status['direction']} 反転:{status['flip']}")
-
-    elif change["type"] == "cameras":
-        for source in figload.load_user_config()["camera"]["sources"]:
-            mark = "●" if source.get("enabled") else "  "
-            p.info(f"{mark} {source.get('display_name')} ({source.get('id')} / {source.get('type')})") #!接続情報(パスワード)は出さない
-
-    elif change["type"] == "command":
-        #?ログ画面で打ったコマンド。commandHelperで読み取って、上と同じ形にしてからもう一度処理する
-        p.info(f"> {change['text']}")
-        command, reason = commandHelper.parse(change["text"])
-        if command is None:
-            p.warning(reason)
-            return None
-        return handle_change(command, status)
 
     elif change["type"] in ("restart", "stop"):
         p.info("再起動します" if change["type"] == "restart" else "停止します")

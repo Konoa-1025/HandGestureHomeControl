@@ -48,8 +48,6 @@ button { padding: 6px 12px; }
 .tab-page { padding: 12px 0; }
 [hidden] { display: none !important; } /* CSSのdisplay指定より hidden を優先する */
 
-/* 再起動・停止・コマンド */
+/* 再起動・停止 */
 .controls { display: flex; gap: 8px; margin-bottom: 8px; }
 #stop-button { background: #c33; color: #fff; border: none; border-radius: 4px; }
-#command-form { display: flex; gap: 8px; margin-top: 8px; }
-#command-input { flex: 1; font-family: monospace; }

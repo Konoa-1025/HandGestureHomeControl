@@ -418,12 +418,20 @@ document.getElementById("settings-form").addEventListener("submit", async (event
         }
     });
 
+    if (!confirm("保存して再起動しますか？")) return;
+
     const message = document.getElementById("settings-message");
     const ok = await postJson("/api/settings", data);
-    message.textContent = ok ? "送信しました（結果はログを見てください）" : "送信できませんでした";
+    if (!ok) {
+        message.textContent = "送信できませんでした";
+        return;
+    }
 
-    // mainが反映するのは次のループなので、少し待ってから読み直す
-    setTimeout(loadSettings, 1000);
+    // 設定のあとに再起動を送る。mainは届いた順に処理するので、保存してから再起動になる
+    await postJson("/api/restart", {});
+    message.textContent = "保存しました。再起動しています…";
+    // 再起動ボタンと同じく、少し待ってから開き直す
+    setTimeout(() => location.reload(), 5000);
 });
 
 // ---------- タブ ----------
@@ -450,40 +458,6 @@ document.getElementById("restart-button").addEventListener("click", async () => 
 document.getElementById("stop-button").addEventListener("click", async () => {
     if (!confirm("停止しますか？（もう一度動かすには、本体で main.py を起動し直す必要があります）")) return;
     await postJson("/api/stop", {});
-});
-
-// ---------- コマンド ----------
-
-const commandHistory = []; // 打ったコマンド(↑↓で呼び出す)
-let historyIndex = 0;
-
-document.getElementById("command-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const input = document.getElementById("command-input");
-    const text = input.value.trim();
-    if (text === "") return;
-
-    commandHistory.push(text);
-    historyIndex = commandHistory.length;
-    input.value = "";
-    // 結果はログに出るので、ここでは送るだけ
-    await postJson("/api/command", { text: text });
-    // 送ったらログの一番下を見る
-    const pre = document.getElementById("log");
-    setTimeout(() => { pre.scrollTop = pre.scrollHeight; }, 1100);
-});
-
-document.getElementById("command-input").addEventListener("keydown", (event) => {
-    const input = event.target;
-    if (event.key === "ArrowUp" && historyIndex > 0) {
-        historyIndex -= 1;
-        input.value = commandHistory[historyIndex];
-        event.preventDefault();
-    } else if (event.key === "ArrowDown" && historyIndex < commandHistory.length) {
-        historyIndex += 1;
-        input.value = commandHistory[historyIndex] || "";
-        event.preventDefault();
-    }
 });
 
 // ---------- ログ ----------

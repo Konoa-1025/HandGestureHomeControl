@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-    <h1>HGHC</h1>
+    <h1>HandGestureHomeControl</h1>
     <p id="connection">接続中…</p>
 
     <div class="controls">
@@ -95,27 +95,22 @@
         </table>
     </section>
 
-    <!-- カメラと家・効果音は1つのフォーム。どちらのタブの「保存」でも全部まとめて送る -->
+    <!-- カメラと家・効果音は1つのフォーム。どちらのタブの「保存して再起動」でも全部まとめて送る -->
     <form id="settings-form">
         <section class="tab-page" id="tab-camera" hidden>
             <div id="camera-settings">読み込み中…</div>
-            <button type="submit">保存</button>
+            <button type="submit">保存して再起動</button>
         </section>
 
         <section class="tab-page" id="tab-other" hidden>
             <div id="other-settings">読み込み中…</div>
-            <button type="submit">保存</button>
+            <button type="submit">保存して再起動</button>
         </section>
         <p id="settings-message"></p>
     </form>
 
     <section class="tab-page" id="tab-log" hidden>
         <pre id="log"></pre>
-        <!-- コマンド入力(help で一覧)。Enterで送信 -->
-        <form id="command-form">
-            <input id="command-input" type="text" placeholder="コマンド（help で一覧）" autocomplete="off" autocapitalize="off">
-            <button type="submit">実行</button>
-        </form>
 
         <h3>ログファイル</h3>
         <ul id="log-files"></ul>

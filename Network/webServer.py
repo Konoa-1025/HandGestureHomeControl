@@ -85,8 +85,6 @@ class Handler(BaseHTTPRequestHandler):
             change = {"type": "restart"}
         elif path == "/api/stop":
             change = {"type": "stop"}
-        elif path == "/api/command" and isinstance(data.get("text"), str) and len(data["text"]) <= 200:
-            change = {"type": "command", "text": data["text"]}
         else:
             self.send_json(404, {"ok": False, "message": "Not Found"})
             return
