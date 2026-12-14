@@ -42,6 +42,8 @@ async function updateStatus() {
         highlightComboRows(status.combo);
         updateActionLog(status.actions);
         updateExperiment(status.experiment);
+        updateRecorder(status.record, status.experiment);
+        updateGuide(status.experiment);
         document.getElementById("restart-box").hidden = !status.restart_needed;
         show("connection", "接続中");
     } catch (error) {
@@ -383,6 +385,236 @@ document.getElementById("experiment-stop").addEventListener("click", async () =>
     if (!confirm("実験を中止しますか？（ここまでの結果はCSVに残ります）")) return;
     await postJson("/api/experiment/stop", {});
 });
+
+// ---------- 録画・状態の記録 ----------
+
+let recording = false;       // いま録画中か(ボタンを押したときに、開始か停止かを決める)
+let statusLogging = false;   // いま状態を記録中か
+let experimentRunning = false;
+
+function updateRecorder(record, info) {
+    if (record) {
+        recording = record.recording;
+        document.getElementById("record-start").disabled = recording;
+        document.getElementById("record-stop").disabled = !recording;
+        if (recording) {
+            show("record-state", "録画中 " + formatTime(record.seconds) + "（" + record.file + "）");
+        } else {
+            show("record-state", record.file === null ? "-" : "前回：" + record.file);
+        }
+    }
+
+    if (info && info.status_log) {
+        const log = info.status_log;
+        statusLogging = log.running;
+        document.getElementById("status-log-start").disabled = statusLogging;
+        document.getElementById("status-log-stop").disabled = !statusLogging;
+        if (statusLogging) {
+            show("status-log-state", "記録中 " + log.rows + "行（" + log.file + "）");
+        } else {
+            show("status-log-state", log.file === null ? "-" : "前回：" + log.file);
+        }
+    }
+}
+
+async function startRecord(name) {
+    await postJson("/api/record/start", { name: name });
+}
+
+document.getElementById("record-start").addEventListener("click", () => startRecord("free"));
+document.getElementById("record-stop").addEventListener("click", () => postJson("/api/record/stop", {}));
+document.getElementById("status-log-start").addEventListener("click", () => postJson("/api/status_log/start", {}));
+document.getElementById("status-log-stop").addEventListener("click", () => postJson("/api/status_log/stop", {}));
+
+// ---------- 指示書(research.json) ----------
+// 最初に1回だけ research.json を読んで作る。チェックは 0.5秒ごとの状態(experiment.checklist)で付け直す
+
+let guide = null;           // research.json の中身
+const checkBoxes = {};      // 項目のid → チェックボックス
+const changedAt = {};       // 項目のid → 押した時刻
+// 押した直後は、まだ main が保存していない古い状態が届くので、少しの間は届いた状態で上書きしない
+const CHECK_WAIT_MS = 2000;
+
+const EXPERIMENT_NAMES = { gesture: "ジェスチャー", pointing: "指差し", combo: "コンボ" };
+
+function makeGuideButton(item, button) {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.dataset.kind = button.type; // 状態に合わせて文字を変えるときに使う
+
+    if (button.type === "experiment") {
+        element.textContent = "実験を開始（" + EXPERIMENT_NAMES[button.experiment] + "・" + button.count + "回ずつ）";
+        element.addEventListener("click", async () => {
+            // 上の実験の欄に入れてから開始する(何の実験をしているか、上でも分かるように)
+            document.getElementById("experiment-type").value = button.experiment;
+            document.getElementById("experiment-count").value = button.count;
+            showExperimentNote();
+            await postJson("/api/experiment/start", { experiment: button.experiment, count: button.count });
+            // お題は上に出るので、上まで戻る
+            document.getElementById("experiment-box").scrollIntoView({ behavior: "smooth" });
+        });
+    } else if (button.type === "record") {
+        element.addEventListener("click", () => {
+            if (recording) {
+                postJson("/api/record/stop", {});
+            } else {
+                startRecord(item.id); // ファイル名の後ろに項目の番号がつく(例：20261214_160000_4.9.4.mp4)
+            }
+        });
+    } else if (button.type === "status_log") {
+        element.addEventListener("click", () => {
+            postJson(statusLogging ? "/api/status_log/stop" : "/api/status_log/start", {});
+        });
+    }
+    return element;
+}
+
+function makeGuideItem(item) {
+    const box = document.createElement("div");
+    box.className = "guide-item";
+
+    // チェックボックスは details の外に置く(中に置くと、押したときに開いたり閉じたりしてしまう)
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.addEventListener("change", () => {
+        changedAt[item.id] = Date.now();
+        postJson("/api/check", { id: item.id, done: check.checked });
+        updateGuideProgress();
+    });
+    checkBoxes[item.id] = check;
+    box.appendChild(check);
+
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = item.no + "　" + item.title + (item.star ? " ★" : "");
+    const how = document.createElement("span");
+    how.className = "guide-how";
+    how.textContent = item.how;
+    summary.appendChild(how);
+    details.appendChild(summary);
+
+    if (item.steps.length > 0) {
+        const list = document.createElement("ol");
+        for (const step of item.steps) {
+            const li = document.createElement("li");
+            li.textContent = step;
+            if (step.startsWith("！")) li.className = "guide-warning"; // 注意は色を変える
+            list.appendChild(li);
+        }
+        details.appendChild(list);
+    }
+
+    const report = document.createElement("p");
+    report.className = "guide-report";
+    report.textContent = "レポートに書くもの：" + item.report;
+    details.appendChild(report);
+
+    if (item.buttons) {
+        const buttons = document.createElement("div");
+        buttons.className = "guide-buttons";
+        for (const button of item.buttons) {
+            buttons.appendChild(makeGuideButton(item, button));
+        }
+        details.appendChild(buttons);
+    }
+
+    box.appendChild(details);
+    return box;
+}
+
+function makeGuide() {
+    const area = document.getElementById("research-guide");
+    area.textContent = "";
+
+    // 共通の準備
+    const prepare = document.createElement("details");
+    prepare.className = "guide-group";
+    prepare.open = true;
+    const prepareTitle = document.createElement("summary");
+    prepareTitle.textContent = "はじめに（共通の準備）";
+    prepare.appendChild(prepareTitle);
+    const prepareList = document.createElement("ul");
+    for (const line of guide.prepare) {
+        const li = document.createElement("li");
+        li.textContent = line;
+        prepareList.appendChild(li);
+    }
+    prepare.appendChild(prepareList);
+    area.appendChild(prepare);
+
+    // A・B・C・D・済 のグループごとに並べる
+    for (const group of guide.groups) {
+        const groupBox = document.createElement("details");
+        groupBox.className = "guide-group";
+        groupBox.open = group.open;
+
+        const title = document.createElement("summary");
+        title.id = "guide-group-" + group.id; // 「何個やったか」を後で書き足す
+        title.textContent = group.title;
+        groupBox.appendChild(title);
+
+        const note = document.createElement("p");
+        note.className = "note";
+        note.textContent = group.note;
+        groupBox.appendChild(note);
+
+        for (const item of guide.items) {
+            if (item.group === group.id) groupBox.appendChild(makeGuideItem(item));
+        }
+        area.appendChild(groupBox);
+    }
+}
+
+function updateGuideProgress() {
+    // グループごとに「やった数 / 全部」を見出しに出す
+    if (guide === null) return;
+    for (const group of guide.groups) {
+        let total = 0;
+        let done = 0;
+        for (const item of guide.items) {
+            if (item.group !== group.id) continue;
+            total += 1;
+            if (checkBoxes[item.id].checked) done += 1;
+        }
+        document.getElementById("guide-group-" + group.id).textContent = group.title + "　" + done + " / " + total;
+    }
+}
+
+function updateGuide(info) {
+    if (guide === null || !info) return;
+    experimentRunning = info.running;
+
+    // チェックを付け直す(押した直後のものは除く)
+    const checklist = info.checklist || {};
+    for (const id in checkBoxes) {
+        if (changedAt[id] && Date.now() - changedAt[id] < CHECK_WAIT_MS) continue;
+        checkBoxes[id].checked = (checklist[id] === true);
+    }
+    updateGuideProgress();
+
+    // ボタンの文字と、押せるかどうか
+    document.querySelectorAll(".guide-buttons button").forEach((button) => {
+        if (button.dataset.kind === "experiment") {
+            button.disabled = experimentRunning;
+        } else if (button.dataset.kind === "record") {
+            button.textContent = recording ? "■ 録画停止" : "● 録画開始";
+        } else if (button.dataset.kind === "status_log") {
+            button.textContent = statusLogging ? "記録を停止" : "状態の記録を開始";
+        }
+    });
+}
+
+async function loadGuide() {
+    try {
+        const res = await fetch("/research.json");
+        guide = await res.json();
+        makeGuide();
+    } catch (error) {
+        show("research-guide", "指示書を読み込めません");
+    }
+}
+
+loadGuide();
 
 // ---------- 設定 ----------
 // 設定は最初と保存のあとだけ読み込む(ポーリングで読み直すと、入力中の値が消えるため)

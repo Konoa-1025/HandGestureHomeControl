@@ -27,6 +27,7 @@ import Managers.previewManager as preview
 import Managers.feedbackManager as feedback
 import Managers.webManager as web
 import Managers.experimentManager as experiment
+import Managers.recordManager as record
 
 
 
@@ -45,6 +46,21 @@ def apply_user_config(old_config, new_config, status):
     p.success("設定を保存しました")
 
 
+def make_experiment_combo_list():
+    #?コンボの実験のお題にするもの：指差しで選べる家電(方向がある家電)のコンボだけ
+    #!TESTのように方向がない家電は選べないので、お題にするとクリアできない
+    pointable = []
+    for appliance in appliances.get_appliances():
+        if appliance["abstract"]:
+            pointable.append(appliance["device"])
+
+    combo_list = []
+    for target in combo.get_combo_list():
+        if target["appliance"] in pointable:
+            combo_list.append(target)
+    return combo_list
+
+
 def handle_change(change, status):
     #?スマホからの変更を1つ処理する。返り値："restart" / "stop" / None
     if change["type"] == "settings":
@@ -61,10 +77,25 @@ def handle_change(change, status):
     elif change["type"] == "experiment_start":
         #?実験中にコンボが残っていると邪魔になるので、いったん消してから始める
         combo.reset_combo()
-        experiment.start(change["experiment"], change["count"], combo.get_combo_list())
+        experiment.start(change["experiment"], change["count"], make_experiment_combo_list())
 
     elif change["type"] == "experiment_stop":
         experiment.stop()
+
+    elif change["type"] == "record_start":
+        record.start(change["name"])
+
+    elif change["type"] == "record_stop":
+        record.stop()
+
+    elif change["type"] == "status_log_start":
+        experiment.start_status_log()
+
+    elif change["type"] == "status_log_stop":
+        experiment.stop_status_log()
+
+    elif change["type"] == "check":
+        experiment.set_check(change["id"], change["done"])
 
     elif change["type"] in ("restart", "stop"):
         p.info("再起動します" if change["type"] == "restart" else "停止します")
@@ -143,7 +174,8 @@ def main():
                 "angle": None,         #?指差しの角度(右が0度、反時計回りが+)
                 "combo": combo.get_combo_info(),
                 "actions": [],         #?操作の記録(add_action_logで足す)
-                "experiment": experiment.get_info()} #?課題研究の実験
+                "experiment": experiment.get_info(), #?課題研究の実験
+                "record": record.get_info()}         #?録画
     start_time = time.monotonic()
     last_loop_time = time.monotonic()
 
@@ -152,6 +184,7 @@ def main():
             #!前のループで集めた状態をwebに渡す。
 
             web.publish_status(status)
+            record.write_frame(status) #?録画：前のループの映像・手・状態を書く(publish_statusと同じ理由でループの最初)
             web_result = handle_web_changes(status) #?スマホからの変更(設定・ログ削除・実験・再起動・停止)
             if web_result is not None:
                 restart = (web_result == "restart")
@@ -166,6 +199,8 @@ def main():
             status["cascade_mode"] = cascade.get_mode()
             status["combo"] = combo.get_combo_info()
             status["experiment"] = experiment.get_info()
+            status["record"] = record.get_info()
+            experiment.status_log_process(status, record.is_recording()) #?状態の記録(1秒ごとにCSVへ)
 
             front_frame = camera.read_frame("front")
 
@@ -180,6 +215,7 @@ def main():
 
             is_motion = cascade_result["is_motion"]
             cased_frame = cascade_result["cased_frame"]
+            record.set_frame(cased_frame) #?録画する映像(手はまだ空)
 
             jpeg = preview.make_jpeg(cased_frame) #?スマホに送る映像
             if jpeg is not None:
@@ -189,6 +225,7 @@ def main():
 
             hand_landmarks = model.model_process(cased_frame,system.get_cpu(),0) #?返り値：手の認識,ランドマーク位置
             last_is_hand = hand_landmarks["is_hand"]
+            record.set_hands(hand_landmarks["hands"]) #?録画に描く手の点
             status["hand"] = last_is_hand
             if not last_is_hand: #!
                 status["gesture"] = None
@@ -279,6 +316,8 @@ def main():
                 continue
 
     finally:
+        record.stop() #!止めないと動画ファイルが完成しない
+        experiment.stop_status_log()
         web.close()
         camera.stop_camera()
         p.debug("終わり")

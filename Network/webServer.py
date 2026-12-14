@@ -20,6 +20,7 @@ FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/research.json": ("research.json", "application/json; charset=utf-8"), #?課題研究の指示書
 }
 
 
@@ -90,6 +91,17 @@ class Handler(BaseHTTPRequestHandler):
             change = {"type": "experiment_start", "experiment": data["experiment"], "count": data["count"]}
         elif path == "/api/experiment/stop":
             change = {"type": "experiment_stop"}
+        elif path == "/api/record/start" and isinstance(data.get("name"), str):
+            change = {"type": "record_start", "name": data["name"]}
+        elif path == "/api/record/stop":
+            change = {"type": "record_stop"}
+        elif path == "/api/status_log/start":
+            change = {"type": "status_log_start"}
+        elif path == "/api/status_log/stop":
+            change = {"type": "status_log_stop"}
+        elif path == "/api/check" and isinstance(data.get("id"), str) and len(data["id"]) <= 20 \
+                and isinstance(data.get("done"), bool):
+            change = {"type": "check", "id": data["id"], "done": data["done"]}
         else:
             self.send_json(404, {"ok": False, "message": "Not Found"})
             return

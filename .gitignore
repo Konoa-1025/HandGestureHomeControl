@@ -30,3 +30,5 @@ venv/
 # Python cache
 .pytest_cache/
 .mypy_cache/
+# Recordings(動画は大きいので git に入れない)
+Data/recordings/

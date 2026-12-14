@@ -4,6 +4,9 @@
 #! ここでは数えるだけ。ほかのManagerは呼ばない(コンボの一覧などは main から受け取る)
 
 import csv
+import json
+import os
+import platform
 import random
 import time
 from pathlib import Path
@@ -12,6 +15,8 @@ import Utils.logger as p
 
 #?結果のCSVの置き場所
 EXPERIMENT_DIR = Path(__file__).resolve().parent.parent / "Data" / "experiments"
+#?指示書の「やった」のチェック(スマホでもPCでも同じものが見えるように、本体に保存する)
+CHECKLIST_PATH = EXPERIMENT_DIR / "checklist.json"
 
 #?実験の種類
 EXPERIMENT_TYPES = ("gesture", "pointing", "combo")
@@ -48,8 +53,22 @@ combo_appliance = None #?コンボの実験で、指差しで選ばれた家電
 results = []        #?1回ごとの結果
 csv_path = None
 
+#?状態の記録(4.12：FPS・CPU・メモリを1秒ごとにCSVへ)
+STATUS_COLUMNS = ["time", "elapsed_seconds", "loops_per_second", "fps", "cpu", "memory",
+                  "cascade_mode", "hand", "gesture", "recording", "backend", "platform"]
+status_log_path = None      #?記録中のファイル(記録していなければNone)
+status_log_started_at = None
+status_log_last_written = None #?最後に1行書いた時刻
+status_log_loop_count = 0   #?前に書いてから、ループが何回まわったか
+status_log_rows = 0         #?書いた行数
+last_status_log_file = None #?最後に記録したファイル名(webに見せる)
+backend = None              #?mediapipe / pipetrt(CSVに残して、あとでどちらの結果か分かるように)
+
+checklist = {}              #?指示書のチェック {"4.6.2": true, ...}
+
 
 def Initialization(settings):
+    global backend
 
     p.info("experimentManagerを初期化中")
 
@@ -58,6 +77,9 @@ def Initialization(settings):
     except OSError as error:
         p.error(f"実験のフォルダを作れませんでした: {error}")
         return False
+
+    backend = settings["model"]["backend"]
+    load_checklist()
 
     p.success("experimentManagerの初期化完了")
 
@@ -314,6 +336,121 @@ def combo_finished(combo_status, action_name=None, appliance=None, send_success=
     return add_result(result, correct, appliance=appliance, send_success=send_success, send_seconds=send_seconds)
 
 
+# ---------- 状態の記録(4.11・4.12 用) ----------
+
+def start_status_log():
+    #?mainから呼ばれる。ファイルを作って、1行目(列の名前)を書く
+    global status_log_path, status_log_started_at, status_log_last_written, status_log_loop_count, status_log_rows, last_status_log_file
+
+    if status_log_path is not None:
+        p.warning("すでに状態を記録しています")
+        return False
+
+    new_path = EXPERIMENT_DIR / (time.strftime("%Y%m%d_%H%M%S") + "_status.csv")
+    try:
+        with open(new_path, "w", encoding="utf-8-sig", newline="") as file:
+            csv.writer(file).writerow(STATUS_COLUMNS)
+    except OSError as error:
+        p.error(f"状態の記録のCSVを作れませんでした: {error}")
+        return False
+
+    now = time.monotonic()
+    status_log_path = new_path
+    status_log_started_at = now
+    status_log_last_written = now
+    status_log_loop_count = 0
+    status_log_rows = 0
+    last_status_log_file = new_path.name
+
+    p.success(f"状態の記録を開始しました → {new_path.name}")
+    return True
+
+
+def stop_status_log():
+    #?mainから呼ばれる
+    global status_log_path
+
+    if status_log_path is None:
+        return
+
+    p.success(f"状態の記録を終わりました ({status_log_rows}行) → {status_log_path.name}")
+    status_log_path = None
+
+
+def status_log_process(status, recording):
+    #?mainから毎ループ呼ばれる。1秒たつごとに1行書く
+    #?loops_per_second：1秒の間にループが何回まわったか(fpsは1回分なのでばらつく。こちらは1秒の平均)
+    global status_log_last_written, status_log_loop_count, status_log_rows
+
+    if status_log_path is None:
+        return
+
+    status_log_loop_count += 1
+
+    now = time.monotonic()
+    if now - status_log_last_written < 1.0:
+        return
+
+    row = {
+        "time": time.strftime("%H:%M:%S"),
+        "elapsed_seconds": round(now - status_log_started_at, 1),
+        "loops_per_second": round(status_log_loop_count / (now - status_log_last_written), 1),
+        "fps": status["fps"],
+        "cpu": status["cpu"],
+        "memory": status["memory"],
+        "cascade_mode": status["cascade_mode"],
+        "hand": status["hand"],
+        "gesture": status["gesture"],
+        "recording": recording, #!録画中はCPUを使うので、FPSの結果に入れないようにするため
+        "backend": backend,
+        "platform": platform.system() + " " + platform.machine(), #?例：Linux aarch64(Jetson)、Darwin arm64(Mac)
+    }
+
+    try:
+        with open(status_log_path, "a", encoding="utf-8-sig", newline="") as file:
+            csv.DictWriter(file, fieldnames=STATUS_COLUMNS).writerow(row)
+    except OSError as error:
+        p.error(f"状態の記録のCSVに書けませんでした: {error}")
+
+    status_log_last_written = now
+    status_log_loop_count = 0
+    status_log_rows += 1
+
+
+# ---------- 指示書のチェック ----------
+
+def load_checklist():
+    global checklist
+
+    if not CHECKLIST_PATH.exists():
+        checklist = {}
+        return
+
+    try:
+        with open(CHECKLIST_PATH, "r", encoding="utf-8") as file:
+            checklist = json.load(file)
+    except (OSError, ValueError) as error:
+        p.warning(f"指示書のチェックを読めませんでした(空から始めます): {error}")
+        checklist = {}
+
+
+def set_check(item_id, done):
+    #?mainから呼ばれる。チェックを1つ変えて保存する
+    if done:
+        checklist[item_id] = True
+    else:
+        checklist.pop(item_id, None) #?外したものは消す(ファイルを小さく保つ)
+
+    #!いったん .tmp に書き終えてから入れ替える(configLoader.save_user_configと同じ)
+    tmp_path = CHECKLIST_PATH.with_name(CHECKLIST_PATH.name + ".tmp")
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as file:
+            json.dump(checklist, file, ensure_ascii=False, indent=4)
+        os.replace(tmp_path, CHECKLIST_PATH)
+    except OSError as error:
+        p.error(f"指示書のチェックを保存できませんでした: {error}")
+
+
 # ---------- webに見せるもの ----------
 
 def make_summary():
@@ -368,4 +505,10 @@ def get_info():
         "last": results[-1] if results else None,
         "summary": make_summary(),
         "file": csv_path.name if csv_path is not None else None,
+        "status_log": {
+            "running": status_log_path is not None,
+            "rows": status_log_rows,
+            "file": last_status_log_file,
+        },
+        "checklist": dict(checklist),
     }

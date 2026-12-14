@@ -13,6 +13,7 @@ import Managers.tcpManager as tcp
 import Managers.echonetManager as echonet
 import Managers.recognitionManager as recognition
 import Managers.experimentManager as experiment
+import Managers.recordManager as record
 import Managers.modelManager as model
 import Managers.feedbackManager as feedback
 import Managers.appliancesManager as appliances
@@ -56,6 +57,10 @@ def Managers_initialize(config):
     
     if not experiment.Initialization(config):
         p.error("experimentManagerの初期化に失敗しました")
+        return False
+    
+    if not record.Initialization(config):
+        p.error("recordManagerの初期化に失敗しました")
         return False
     
     if not model.Initialization(config):
