@@ -66,23 +66,27 @@ main.py
 - [x] ログ：`logger.py` が `Data/logs/起動日時.log` に保存（1行ごとに書き出し）＋直近200行を web に表示。`/api/logs`・`/api/logs/file?name=`・`POST /api/logs/delete`（記録中のファイルは消せない）
 - [ ] 画面の項目を増やす：起動してからの時間、Cascade のモード、確定前のジェスチャー、指差しの角度と8方向の図、コンボ（家電・履歴・残り時間）、操作の記録（家電・アクション・成功/失敗・時刻、直近数件）
 - [ ] Codex が入れたものの取捨選択（下の一覧）
+  - [x] 2026-12-14：Python 3.8 対応（`__future__`・mediapipe の import の位置）、コンボの `next_input_at`。uv の Python 3.8.20 で全ファイルの文法と import を確認済み
+- [x] 2026-12-14：既存の問題を修正（modelManager の PipeTRT import、initializer の二重初期化、cameraManager の webcam を OS で切り替え）
 - [ ] Jetson で確認（Python 3.8 + PipeTRT、スマホで見ながら）
 - [ ] 実験とレポートの「結果」の章 → main にマージ
 
 ## Codex が入れていたもの（main の 0e918a7 までの履歴にある。必要なら1つずつ説明してから戻す）
 - HTTP 化で不要：プレビュー UI、headless、flip の変更
-- これから決める：
+- 戻した（2026-12-14、本人の書き方で書き直し）：
   - Python 3.8 対応：`EchonetLite/` の3ファイルに `from __future__ import annotations`（`list[int]|str` の型ヒント対策）
-  - PipeTRT に渡す画像の RGB→BGR 変換（`Models/pipetrt/highmodel.py`）
-  - TensorRT 8.5 と NumPy 1.24 の `np.bool` 対策
-  - mediapipe の import を初期化の中に移す（Jetson で mediapipe なしでも起動できるように）
-  - コンボの `next_input_at` を更新する位置の修正
+  - mediapipe の import を `Initialization()` の中に移す（Jetson で mediapipe なしでも起動できるように）
+  - コンボの `next_input_at` を、手を受け付けたときだけ更新する（`timestamp` 引数と `expire()` は入れていない）
+- Jetson で決める：
+  - PipeTRT に渡す画像の RGB→BGR 変換（`Models/pipetrt/highmodel.py`）：PipeTRT の `detect()` が BGR を受け取るかを本人に確認
+  - TensorRT 8.5 と NumPy 1.24 の `np.bool` 対策：Jetson の NumPy が 1.24 以上なら必要
+- これから決める：
+  - EchonetLite の `close()`（受信スレッドを止める終了処理）
   - ポインティングモード（指差し先で家電を選ぶ）、畳の位置で家電を切り替える仕組み、録画映像のループ再生、experiments/
 
 ## 気づいている既存の問題（未対応）
-- `Managers/cameraManager.py`：webcam を `cv2.CAP_MSMF`（Windows 専用）で開いた後、`cv2.VideoCapture(source)` で開き直していて、解像度・MJPG の設定が消えている
-- `Managers/modelManager.py`：PipeTRT の import が mediapipe の分岐の中にあり、Jetson で `backend: pipetrt` にするとエラーになる可能性
-- `Core/initializer.py`：feedbackManager と actionManager の初期化が2回ずつ書かれている
+- cv2 と pygame がそれぞれ SDL2 を持っていて、起動時に `Class SDL... is implemented in both` の警告が大量に出る（今のところ害はない）
+- cameraManager の webcam（OS で開き方を切り替え）は、実物のカメラではまだ試していない
 - setup_config の `network`・`system`・`data`・`max_active_cameras`・`memory_percent`・`motion.timeout_seconds`・`home_appliances.files.actions/combos` はどこからも読まれていない（将来用として残している）
 
 ## 未確定

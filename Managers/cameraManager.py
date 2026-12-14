@@ -3,6 +3,7 @@
 #? Norifumi Konndo
 
 import cv2
+import platform
 from pathlib import Path
 import Utils.logger as p
 
@@ -12,6 +13,14 @@ current_resolution = "1920x1080"
 url = None
 flip = "none" #?none:変更なし horizontal:左右反転 vertical:上下反転 Both:左右上下反転
 FLIP_CODE = {"horizontal":1,"vertical":0,"both":-1}
+
+#?webcamの開き方(OpenCVのバックエンド)はOSごとに違う
+#?Windows:MSMF  Darwin(Mac):AVFoundation  Linux(Jetson):V4L2
+WEBCAM_BACKEND = {
+    "Windows": cv2.CAP_MSMF,
+    "Darwin": cv2.CAP_AVFOUNDATION,
+    "Linux": cv2.CAP_V4L2,
+}
 
 def Initialization(config):
     p.info("cameraManagerを初期化中")
@@ -92,6 +101,33 @@ def make_url(camera, resolution=None):
         return str(path)
     return None
 
+def get_webcam_backend():
+    #?いま動いているOSの名前を取る(Windows / Darwin / Linux)
+    os_name = platform.system()
+
+    if os_name in WEBCAM_BACKEND:
+        p.info(f"webcamを{os_name}用の開き方で開きます")
+        return WEBCAM_BACKEND[os_name]
+
+    #!知らないOSのときは、OpenCVに選んでもらう
+    p.warning(f"このOS用の開き方がないため、OpenCVに任せます:{os_name}")
+    return cv2.CAP_ANY
+
+def set_webcam(capture, connection):
+    #?映像の形式・解像度・FPSを指定する
+    #!開いた後にかける。この後に開き直すと、ここで指定したものが消える
+    capture.set(cv2.CAP_PROP_FOURCC,cv2.VideoWriter_fourcc(*"MJPG"))
+    capture.set(cv2.CAP_PROP_FRAME_WIDTH,connection.get("width", 1280))
+    capture.set(cv2.CAP_PROP_FRAME_HEIGHT,connection.get("height", 720))
+    capture.set(cv2.CAP_PROP_FPS,connection.get("fps", 60))
+    capture.set(cv2.CAP_PROP_BUFFERSIZE,1)
+
+    #?本当にその設定になったか(カメラが対応していないと別の値になる)
+    width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = capture.get(cv2.CAP_PROP_FPS)
+    p.info(f"webcamの設定:{width}x{height} {fps}fps")
+
 def try_open(camera):
     camera_id = camera.get("id", "unknown_camera")
     display_name = camera.get("display_name", camera_id)
@@ -106,29 +142,33 @@ def try_open(camera):
                     f"{display_name}の接続URLが設定されていません"
                 )
                 return None
+
+            p.info(f"{display_name}に接続中")
+            capture = cv2.VideoCapture(source)
+
         elif camera_type == "webcam":
             source = int(connection.get("device_id", 0))
-            if camera_type == "webcam":
-                capture = cv2.VideoCapture(source,cv2.CAP_MSMF)
-                capture.set(cv2.CAP_PROP_FOURCC,cv2.VideoWriter_fourcc(*"MJPG"))
-                capture.set(cv2.CAP_PROP_FRAME_WIDTH,connection.get("width", 1280))
-                capture.set(cv2.CAP_PROP_FRAME_HEIGHT,connection.get("height", 720))
-                capture.set(cv2.CAP_PROP_FPS,connection.get("fps", 60))
-                capture.set(cv2.CAP_PROP_BUFFERSIZE,1)
+
+            p.info(f"{display_name}に接続中")
+            #!Windows専用のMSMFで固定するとMac・Jetsonで開けないので、OSに合わせて選ぶ
+            capture = cv2.VideoCapture(source,get_webcam_backend())
+
         else:
             p.warning(
                 f"{display_name}のカメラ形式が不明です: "
                 f"{camera_type}"
             )
             return None
-        p.info(f"{display_name}に接続中")
-
-        capture = cv2.VideoCapture(source)
 
         if not capture.isOpened():
             p.error(f"{display_name}を開くことができませんでした")
             capture.release()
             return None
+
+        #?webcamだけ、開けた後に解像度などを指定する
+        if camera_type == "webcam":
+            set_webcam(capture, connection)
+
         p.success(f"{display_name}への接続に成功しました")
         if display_name == "iPhoneカメラ":
             p.debug("Macbookで起動してる場合は上部のカメラとして動く可能性があります。")
@@ -244,4 +284,3 @@ def stop_camera(camera_id=None):
 
     captures = {}
     return True
-    z

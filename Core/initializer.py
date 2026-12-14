@@ -16,9 +16,6 @@ import Managers.experimentManager as experiment
 import Managers.modelManager as model
 import Managers.feedbackManager as feedback
 import Managers.appliancesManager as appliances
-import Managers.actionManager as action
-import Managers.echonetManager as echonet
-import Managers.previewManager as preview
 import Managers.previewManager as preview
 import Managers.webManager as web
 
@@ -68,17 +65,9 @@ def Managers_initialize(config):
     if not feedback.Initialization(config):
         p.error("feedbackManagerの初期化に失敗しました")
         return False
-    
-    if not feedback.Initialization(config):
-        p.error("feedbackManagerの初期化に失敗しました")
-        return False
 
     if not appliances.Initialization(config):
         p.error("appliancesManagerの初期化に失敗しました")
-        return False
-
-    if not action.Initialization(config):
-        p.error("actionManagerの初期化に失敗しました")
         return False
 
     if not preview.Initialization(config):

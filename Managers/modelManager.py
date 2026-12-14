@@ -81,17 +81,14 @@ def Initialization(settings):
                 "MediaPipe lowModelの初期化に失敗しました"
             )
             return False
-        
-        elif backend == "pipetrt":
-            import Models.pipetrt.highmodel as pipetrtHighModel
-
-        p.info("PipeTRT backendを使用します")
 
     # =====================================
     # PipeTRT
     # =====================================
 
     elif backend == "pipetrt":
+        #!PipeTRT は Jetson にしかないので、pipetrt を使うときだけ読み込む
+        import Models.pipetrt.highmodel as pipetrtHighModel
 
         p.info("PipeTRT backendを使用します")
 

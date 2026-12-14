@@ -6,6 +6,8 @@
 @date 2023年度
 @details UDP socketやELOBJを管理することを主とする
 """
+#?Python 3.8 では list[int] などの型ヒントがエラーになるため、型ヒントを計算せずに文字列のまま扱う
+from __future__ import annotations
 
 import platform
 import socket

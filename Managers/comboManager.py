@@ -152,8 +152,6 @@ def combo_process(gesture):
     if now < next_input_at:
         return {"status": "WAITING","action": None}
 
-    next_input_at = now + input_interval_seconds
-
     confirmed_gesture = gesture["confirmed_gesture"]
 
     #? 一瞬Noneになっても、すぐにはキャンセルしない
@@ -174,6 +172,10 @@ def combo_process(gesture):
     #? 同じ手を維持しているだけなら、もう一度履歴へ入れない
     if confirmed_gesture == last_input_gesture:
         return {"status": "WAITING","action": None}
+
+    #? 手を受け付けたときだけ、次の入力までの待ち時間を始める
+    #! ここより上で更新すると、何も入力していなくても待ち時間が延びてしまう
+    next_input_at = now + input_interval_seconds
 
     last_input_gesture = confirmed_gesture
     gesture_history.append(confirmed_gesture)
