@@ -77,7 +77,7 @@ def handle_change(change, status):
     elif change["type"] == "experiment_start":
         #?実験中にコンボが残っていると邪魔になるので、いったん消してから始める
         combo.reset_combo()
-        experiment.start(change["experiment"], change["count"], make_experiment_combo_list())
+        experiment.start(change["experiment"], change["count"], make_experiment_combo_list(), change["item"])
 
     elif change["type"] == "experiment_stop":
         experiment.stop()
@@ -89,7 +89,7 @@ def handle_change(change, status):
         record.stop()
 
     elif change["type"] == "status_log_start":
-        experiment.start_status_log()
+        experiment.start_status_log(change["item"])
 
     elif change["type"] == "status_log_stop":
         experiment.stop_status_log()

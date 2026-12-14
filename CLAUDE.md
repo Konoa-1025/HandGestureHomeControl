@@ -73,6 +73,7 @@ main.py
   - 指示書：`Network/web/research.json`（4.1〜4.15 の全項目を A/B/C/D/済 に分け、手順・レポートに書くもの・ボタン）。チェックは `Data/experiments/checklist.json`
   - 録画：`recordManager`。`cased_frame` に手の21点と1行の文字を薄く（半透明）重ねて `Data/recordings/日時_項目番号.mp4`（10fps・横960。mp4 が作れなければ avi）。main がループの最初に `write_frame(status)`、Cascade の後に `set_frame`、モデルの後に `set_hands`。`Data/recordings/` は .gitignore に追加
   - 状態の記録：`experimentManager.start_status_log()`。1秒ごとに FPS・CPU・メモリ・Cascade・手・録画中か・backend・OS を `Data/experiments/日時_status.csv` へ
+  - 2026-12-14 追加：指示書のボタンから始めると、ファイル名に項目番号が入る（`日時_4.6.2_gesture.csv`・`日時_4.12.1_status.csv`。上の「開始」からは今までどおり `日時_gesture.csv`）。お題の箱に項目名と絵文字（🖐️✊✌️☝️・矢印）。実験中は上の欄を本体の値に合わせ、映像の左上にお題を重ねる。映像の大きさ 大/中/小（localStorage）、課題研究タブでは映像を上に貼り付け（sticky）
   - コンボ実験のお題は、方向がある家電のコンボだけ（main の `make_experiment_combo_list()`。TEST を外すため）
 - [ ] Jetson で確認（Python 3.8 + PipeTRT、スマホで見ながら）
   - [x] 2026-12-14：モニター購入。`requirements.txt`（Mac）/ `requirements_jetson.txt`（Jetson）を作成。Jetson は `python3 -m venv --system-site-packages .venv`（JetPack の cv2・numpy・tensorrt を使うため）。uv の 3.8.20 で入ることを確認

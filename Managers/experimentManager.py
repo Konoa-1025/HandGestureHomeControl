@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import random
+import re
 import time
 from pathlib import Path
 
@@ -51,6 +52,8 @@ phase = None        #?WAIT_NO_HAND(手を下ろして) / READY(お題を待っ�
 measure_started_at = None #?反応時間を測り始めた時刻
 combo_appliance = None #?コンボの実験で、指差しで選ばれた家電
 results = []        #?1回ごとの結果
+experiment_item = None #?指示書の項目番号(例：4.6.2)。上の「開始」ボタンから始めたときはNone
+experiment_count = 0   #?1つのお題の回数(webの上の欄に出す)
 csv_path = None
 
 #?状態の記録(4.12：FPS・CPU・メモリを1秒ごとにCSVへ)
@@ -94,6 +97,15 @@ def get_type():
     return experiment_type
 
 
+def make_file_name(item, kind):
+    #?ファイル名：「日時_項目番号_種類.csv」。項目番号がないときは「日時_種類.csv」
+    #!ファイル名に使えない文字は「_」にする(「../」などでほかの場所に書かれないように。recordManagerと同じ)
+    name = time.strftime("%Y%m%d_%H%M%S")
+    if item:
+        name += "_" + re.sub(r"[^0-9A-Za-z._-]", "_", str(item))[:20]
+    return name + "_" + kind + ".csv"
+
+
 def make_targets(new_type, count, combo_list):
     #?お題を、1つにつき count 回ずつ並べて、シャッフルする
     #?順番をバラバラにするのは、同じ手が続いて「慣れ」で正解しやすくなるのを防ぐため
@@ -113,9 +125,10 @@ def make_targets(new_type, count, combo_list):
     return new_targets
 
 
-def start(new_type, count, combo_list):
+def start(new_type, count, combo_list, item=None):
     #?mainから呼ばれる。combo_listはcomboManager.get_combo_list()の結果
-    global running, experiment_type, targets, trial_index, phase, measure_started_at, results, csv_path
+    #?itemは指示書の項目番号(指示書のボタンから始めたとき)。ファイル名と画面に使う
+    global running, experiment_type, targets, trial_index, phase, measure_started_at, results, csv_path, experiment_item, experiment_count
 
     if new_type not in EXPERIMENT_TYPES:
         p.error(f"知らない実験です: {new_type}")
@@ -126,8 +139,8 @@ def start(new_type, count, combo_list):
         p.error("お題がありません")
         return False
 
-    #?CSVを作って、1行目(列の名前)を書く。ファイル名は「日時_種類.csv」
-    new_path = EXPERIMENT_DIR / (time.strftime("%Y%m%d_%H%M%S") + "_" + new_type + ".csv")
+    #?CSVを作って、1行目(列の名前)を書く
+    new_path = EXPERIMENT_DIR / make_file_name(item, new_type)
     try:
         with open(new_path, "w", encoding="utf-8-sig", newline="") as file: #?utf-8-sig：Excelで開いても文字化けしない
             csv.writer(file).writerow(CSV_COLUMNS)
@@ -141,6 +154,8 @@ def start(new_type, count, combo_list):
     trial_index = 0
     results = []
     csv_path = new_path
+    experiment_item = item
+    experiment_count = count
     start_trial()
 
     p.success(f"実験を開始しました: {new_type} ({len(targets)}回) → {csv_path.name}")
@@ -338,15 +353,16 @@ def combo_finished(combo_status, action_name=None, appliance=None, send_success=
 
 # ---------- 状態の記録(4.11・4.12 用) ----------
 
-def start_status_log():
+def start_status_log(item=None):
     #?mainから呼ばれる。ファイルを作って、1行目(列の名前)を書く
+    #?itemは指示書の項目番号(指示書のボタンから始めたとき)。ファイル名に入る
     global status_log_path, status_log_started_at, status_log_last_written, status_log_loop_count, status_log_rows, last_status_log_file
 
     if status_log_path is not None:
         p.warning("すでに状態を記録しています")
         return False
 
-    new_path = EXPERIMENT_DIR / (time.strftime("%Y%m%d_%H%M%S") + "_status.csv")
+    new_path = EXPERIMENT_DIR / make_file_name(item, "status")
     try:
         with open(new_path, "w", encoding="utf-8-sig", newline="") as file:
             csv.writer(file).writerow(STATUS_COLUMNS)
@@ -498,6 +514,8 @@ def get_info():
     return {
         "running": running,
         "type": experiment_type,
+        "item": experiment_item,   #?指示書の項目番号(webで項目名を出す)
+        "count": experiment_count, #?1つのお題の回数
         "phase": phase,
         "target": current_target,
         "index": trial_index,

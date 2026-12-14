@@ -21,11 +21,25 @@
     <!-- 映像の上に重ねるものの表示・非表示(このスマホの画面だけ変わる) -->
     <div class="overlay-switches">
         <label><input type="checkbox" id="show-direction" checked> 方向の図</label>
+        <!-- 映像の大きさ(このスマホに覚えさせる) -->
+        <label>映像
+            <select id="video-size">
+                <option value="large">大</option>
+                <option value="medium">中</option>
+                <option value="small">小</option>
+            </select>
+        </label>
     </div>
 
     <!-- 映像の上に、透明なSVGを重ねて描く -->
     <div id="video-box">
         <img id="video" src="/stream.mjpg" alt="カメラ映像">
+
+        <!-- 実験中だけ、今のお題を映像の左上に重ねる(映像を見ながらお題が分かるように) -->
+        <div id="video-experiment" hidden>
+            <span id="video-experiment-picture"></span>
+            <span id="video-experiment-text"></span>
+        </div>
 
         <!-- 方向の図(薄く、右下に) -->
         <svg id="video-direction-map" class="direction-map" viewBox="-100 -100 200 200">
@@ -127,7 +141,9 @@
 
         <!-- 今のお題(大きく) -->
         <div id="experiment-box">
+            <p id="experiment-item">-</p>
             <p id="experiment-progress">-</p>
+            <p id="experiment-picture"></p>
             <p id="experiment-target">-</p>
             <p id="experiment-message">-</p>
             <p id="experiment-last">-</p>

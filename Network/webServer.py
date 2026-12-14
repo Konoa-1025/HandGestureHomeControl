@@ -24,6 +24,14 @@ FILES = {
 }
 
 
+def get_item(data):
+    #?指示書の項目番号(例："4.6.2")を取り出す。ないとき・おかしいときはNone
+    item = data.get("item")
+    if isinstance(item, str) and 0 < len(item) <= 20:
+        return item
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     functions = {} #?webManagerから渡される関数(get_status, get_frame, get_settings, get_home, get_logs, read_log_file, put_change)
 
@@ -88,7 +96,9 @@ class Handler(BaseHTTPRequestHandler):
             change = {"type": "stop"}
         elif path == "/api/experiment/start" and data.get("experiment") in ("gesture", "pointing", "combo") \
                 and isinstance(data.get("count"), int) and 1 <= data["count"] <= 20:
-            change = {"type": "experiment_start", "experiment": data["experiment"], "count": data["count"]}
+            #?itemは指示書の項目番号(なくてもよい)。ファイル名に入る
+            change = {"type": "experiment_start", "experiment": data["experiment"], "count": data["count"],
+                      "item": get_item(data)}
         elif path == "/api/experiment/stop":
             change = {"type": "experiment_stop"}
         elif path == "/api/record/start" and isinstance(data.get("name"), str):
@@ -96,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/record/stop":
             change = {"type": "record_stop"}
         elif path == "/api/status_log/start":
-            change = {"type": "status_log_start"}
+            change = {"type": "status_log_start", "item": get_item(data)}
         elif path == "/api/status_log/stop":
             change = {"type": "status_log_stop"}
         elif path == "/api/check" and isinstance(data.get("id"), str) and len(data["id"]) <= 20 \

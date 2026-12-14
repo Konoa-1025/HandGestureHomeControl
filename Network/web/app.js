@@ -130,6 +130,20 @@ document.getElementById("show-direction").addEventListener("change", (event) => 
     document.getElementById("video-direction-map").hidden = !event.target.checked;
 });
 
+// 映像の大きさ(大・中・小)。選んだものは、このスマホのブラウザに覚えさせる(localStorage)
+function applyVideoSize(size) {
+    const box = document.getElementById("video-box");
+    box.classList.toggle("size-medium", size === "medium");
+    box.classList.toggle("size-small", size === "small");
+}
+const videoSizeSelect = document.getElementById("video-size");
+videoSizeSelect.value = localStorage.getItem("videoSize") || "large";
+applyVideoSize(videoSizeSelect.value);
+videoSizeSelect.addEventListener("change", () => {
+    localStorage.setItem("videoSize", videoSizeSelect.value);
+    applyVideoSize(videoSizeSelect.value);
+});
+
 // ---------- コンボ ----------
 
 function updateCombo(combo) {
@@ -294,6 +308,38 @@ const GESTURE_LABELS = {
     PEACE: "チョキ (PEACE)",
 };
 
+// お題の絵(絵文字)。自分の写真にしたいときは、ここを変えて <img> で出す
+// (写真のファイルは Network/web/ に置き、webServer.py の FILES にも書く)
+const GESTURE_PICTURES = {
+    OPEN_HAND: "🖐️",
+    FIST: "✊",
+    POINT: "☝️",
+    PEACE: "✌️",
+};
+const DIRECTION_PICTURES = {
+    RIGHT: "➡️", UP_RIGHT: "↗️", UP: "⬆️", UP_LEFT: "↖️",
+    LEFT: "⬅️", DOWN_LEFT: "↙️", DOWN: "⬇️", DOWN_RIGHT: "↘️",
+};
+
+function targetPicture(type, target) {
+    // お題の絵。コンボは、ジェスチャーの絵を並べる
+    if (target === null || target === undefined) return "";
+    if (type === "gesture") return GESTURE_PICTURES[target] || "";
+    if (type === "pointing") return DIRECTION_PICTURES[target] || "";
+    return target.gestures.map((name) => GESTURE_PICTURES[name] || name).join(" ");
+}
+
+function itemText(id) {
+    // 指示書の項目番号 → 「4.6 (2) 各ジェスチャーの認識成功率」
+    if (!id) return null;
+    if (guide !== null) {
+        for (const item of guide.items) {
+            if (item.id === id) return item.no + "　" + item.title;
+        }
+    }
+    return id;
+}
+
 const EXPERIMENT_NOTES = {
     gesture: "お題の手を出してください。最初に確定したジェスチャーを答えにします。手が映ってから確定するまでが反応時間です。実験中は家電を操作しません。",
     pointing: "お題の方向を指差してください。手が映ってから方向が確定するまでが反応時間です。実験中は家電を操作しません。",
@@ -326,15 +372,30 @@ function updateExperiment(info) {
     document.getElementById("experiment-stop").disabled = !info.running;
     show("experiment-file", info.file);
     document.getElementById("angle-error-head").hidden = (info.type !== "pointing");
+    show("experiment-item", itemText(info.item)); // 指示書の項目(上の「開始」から始めたときは「-」)
 
+    const overlay = document.getElementById("video-experiment");
     if (info.running) {
+        // 実験中は、上の欄を本体の値に合わせる(ページを開き直しても・別のスマホでも同じになるように)
+        document.getElementById("experiment-type").value = info.type;
+        document.getElementById("experiment-count").value = info.count;
+
         show("experiment-progress", (info.index + 1) + " / " + info.total + " 回目");
+        document.getElementById("experiment-picture").textContent = targetPicture(info.type, info.target);
         show("experiment-target", targetText(info.type, info.target));
         show("experiment-message", phaseText(info.type, info.phase));
+
+        // 映像の上にも、お題と「手を下ろしてください」などを出す
+        overlay.hidden = false;
+        document.getElementById("video-experiment-picture").textContent = targetPicture(info.type, info.target);
+        document.getElementById("video-experiment-text").textContent =
+            targetText(info.type, info.target) + "　" + phaseText(info.type, info.phase);
     } else {
         show("experiment-progress", info.total > 0 ? "終わり（" + info.summary.reduce((sum, row) => sum + row.count, 0) + " / " + info.total + " 回）" : "-");
+        document.getElementById("experiment-picture").textContent = "";
         show("experiment-target", "-");
         show("experiment-message", "-");
+        overlay.hidden = true;
     }
 
     // 1つ前の結果
@@ -449,7 +510,8 @@ function makeGuideButton(item, button) {
             document.getElementById("experiment-type").value = button.experiment;
             document.getElementById("experiment-count").value = button.count;
             showExperimentNote();
-            await postJson("/api/experiment/start", { experiment: button.experiment, count: button.count });
+            // item：ファイル名に項目番号が入る(例：20261214_160000_4.6.2_gesture.csv)
+            await postJson("/api/experiment/start", { experiment: button.experiment, count: button.count, item: item.id });
             // お題は上に出るので、上まで戻る
             document.getElementById("experiment-box").scrollIntoView({ behavior: "smooth" });
         });
@@ -463,7 +525,8 @@ function makeGuideButton(item, button) {
         });
     } else if (button.type === "status_log") {
         element.addEventListener("click", () => {
-            postJson(statusLogging ? "/api/status_log/stop" : "/api/status_log/start", {});
+            // 開始のときは item を送る(ファイル名に項目番号が入る。例：20261214_160000_4.12.1_status.csv)
+            postJson(statusLogging ? "/api/status_log/stop" : "/api/status_log/start", { item: item.id });
         });
     }
     return element;
@@ -781,6 +844,8 @@ document.querySelectorAll(".tabs button").forEach((button) => {
         document.querySelectorAll(".tab-page").forEach((page) => {
             page.hidden = (page.id !== "tab-" + name);
         });
+        // 課題研究タブのときは、映像を画面の上に貼り付ける(style.css の body.tab-research)
+        document.body.classList.toggle("tab-research", name === "research");
     });
 });
 

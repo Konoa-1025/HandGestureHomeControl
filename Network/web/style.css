@@ -9,6 +9,15 @@ dd { margin: 0; font-weight: bold; }
 /* 映像の上に重ねる(video-boxを基準に、SVGを上に置く) */
 #video-box { position: relative; }
 .overlay-switches { display: flex; gap: 16px; margin-bottom: 4px; }
+/* 映像の大きさ(大・中・小) */
+#video-box.size-medium { width: 60%; }
+#video-box.size-small { width: 35%; }
+/* 課題研究タブでは、映像を画面の上に貼り付ける(下にスクロールしても映像が見える) */
+body.tab-research #video-box { position: sticky; top: 0; z-index: 10; }
+/* 映像の左上に重ねるお題 */
+#video-experiment { position: absolute; left: 4px; top: 4px; max-width: 90%; background: rgba(0, 0, 0, 0.55); color: #fff; border-radius: 6px; padding: 2px 8px; pointer-events: none; }
+#video-experiment-picture { font-size: 32px; vertical-align: middle; }
+#video-experiment-text { font-size: 14px; font-weight: bold; vertical-align: middle; margin-left: 4px; }
 #video-direction-map { position: absolute; right: 8px; bottom: 8px; width: 28%; height: auto; opacity: 0.5; pointer-events: none; }
 
 /* 指差しの方向の図 */
@@ -34,6 +43,9 @@ tr.selected { background: #dfd; } /* コンボ中の家電 */
 .experiment-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .experiment-controls input[type="number"] { width: 4em; }
 #experiment-box { background: #f4f8f4; border: 2px solid #4a7; border-radius: 8px; padding: 8px; text-align: center; margin: 8px 0; }
+#experiment-item { font-weight: bold; color: #4a7; margin: 4px 0; }
+#experiment-picture { font-size: 72px; line-height: 1; margin: 4px 0; }
+#experiment-picture:empty { display: none; }
 #experiment-target { font-size: 28px; font-weight: bold; margin: 8px 0; }
 #experiment-message { font-size: 18px; }
 #experiment-last { color: #555; }
