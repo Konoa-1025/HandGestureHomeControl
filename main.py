@@ -26,6 +26,7 @@ import Managers.echonetManager as echonet
 import Managers.previewManager as preview
 import Managers.feedbackManager as feedback
 import Managers.webManager as web
+import Managers.experimentManager as experiment
 
 
 
@@ -56,6 +57,14 @@ def handle_change(change, status):
 
     elif change["type"] == "delete_log":
         p.delete_log_file(change["name"])
+
+    elif change["type"] == "experiment_start":
+        #?実験中にコンボが残っていると邪魔になるので、いったん消してから始める
+        combo.reset_combo()
+        experiment.start(change["experiment"], change["count"], combo.get_combo_list())
+
+    elif change["type"] == "experiment_stop":
+        experiment.stop()
 
     elif change["type"] in ("restart", "stop"):
         p.info("再起動します" if change["type"] == "restart" else "停止します")
@@ -133,7 +142,8 @@ def main():
                 "raw_gesture": None,   #?確定前のジェスチャー
                 "angle": None,         #?指差しの角度(右が0度、反時計回りが+)
                 "combo": combo.get_combo_info(),
-                "actions": []}         #?操作の記録(add_action_logで足す)
+                "actions": [],         #?操作の記録(add_action_logで足す)
+                "experiment": experiment.get_info()} #?課題研究の実験
     start_time = time.monotonic()
     last_loop_time = time.monotonic()
 
@@ -142,7 +152,7 @@ def main():
             #!前のループで集めた状態をwebに渡す。
 
             web.publish_status(status)
-            web_result = handle_web_changes(status) #?スマホからの変更(設定・ログ削除・コマンド・再起動・停止)
+            web_result = handle_web_changes(status) #?スマホからの変更(設定・ログ削除・実験・再起動・停止)
             if web_result is not None:
                 restart = (web_result == "restart")
                 break
@@ -155,6 +165,7 @@ def main():
             #!この下はcontinueで飛ばされることがあるので、毎回見せたいものはここで入れる
             status["cascade_mode"] = cascade.get_mode()
             status["combo"] = combo.get_combo_info()
+            status["experiment"] = experiment.get_info()
 
             front_frame = camera.read_frame("front")
 
@@ -187,8 +198,11 @@ def main():
                 wait_point_release = False
             if not last_is_hand: #!
                 wait_point_release = False
+                experiment.no_hand() #?実験：手を下ろした
                 if combo.is_combo():
                     combo_result = combo.combo_process({"confirmed_gesture": None,"confirmed_direction": None})
+                    if combo_result["status"] == "CANCELED":
+                        experiment.combo_finished("CANCELED") #?実験：手が消えてコンボが終わった
                 continue
             #?家電選択とコンボ
 
@@ -197,6 +211,14 @@ def main():
             status["direction"] = gesture["confirmed_direction"]
             status["raw_gesture"] = gesture["raw_gesture"]
             status["angle"] = gesture["angle"]
+
+            #?実験(ジェスチャー・指差し)の間は、家電を操作しない(お題の手で家電が動かないように)
+            if experiment.is_running() and experiment.get_type() != "combo":
+                trial_result = experiment.hand_process(gesture)
+                if trial_result is not None:
+                    #?正解なら go、まちがいなら cancel の音
+                    feedback.feedback("go" if trial_result["correct"] else "cancel")
+                continue
 
             if wait_point_release:
                 if gesture["confirmed_gesture"] == "POINT":
@@ -215,6 +237,7 @@ def main():
                         continue
 
                     combo.start_combo(selected_appliance)
+                    experiment.combo_started(selected_appliance) #?実験：コンボが始まった
                     p.success(f"家電を選択しました: "f"{selected_appliance['display_name']}")
                     continue #!家電選択に使ったPOINTはコンボへ送らない
             #?コンボ中の場合
@@ -229,16 +252,21 @@ def main():
                         feedback.feedback("start","start")
                         wait_point_release = True
                     #!ここでActionManagerへ送る
+                    send_started_at = time.monotonic()
                     action_success = action.action_process(combo_result["action"]) #?返り値：成功したらTrue
+                    send_seconds = round(time.monotonic() - send_started_at, 3) #?家電に命令を送るのにかかった時間
                     add_action_log(status, combo_result["appliance"], combo_result["action"], action_success)
+                    experiment.combo_finished("COMPLETED", combo_result["action"], combo_result["appliance"], action_success, send_seconds)
                     web.publish_home(make_home_view()) #?家電の状態が変わったので送り直す
                 elif combo_status == "FAILED":
                     feedback.feedback("cancel",combo_status)
                     p.error("登録されたコンボと一致しませんでした")
+                    experiment.combo_finished("FAILED")
 
                 elif combo_status == "CANCELED":
                     feedback.feedback("cancel",combo_status)
                     p.warning("コンボをキャンセルしました")
+                    experiment.combo_finished("CANCELED")
                     
 
                 elif combo_status == "WAITING":

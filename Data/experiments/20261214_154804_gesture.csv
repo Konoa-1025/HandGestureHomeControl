@@ -1,0 +1,13 @@
+﻿no,time,type,target,result,correct,reaction_seconds,angle,angle_error,appliance,send_success,send_seconds
+1,15:48:06,gesture,PEACE,OPEN_HAND,False,0.48,,,,,
+2,15:48:10,gesture,OPEN_HAND,OPEN_HAND,True,0.32,,,,,
+3,15:48:13,gesture,FIST,FIST,True,0.32,,,,,
+4,15:48:16,gesture,PEACE,PEACE,True,0.32,,,,,
+5,15:48:20,gesture,OPEN_HAND,OPEN_HAND,True,0.44,,,,,
+6,15:48:22,gesture,FIST,FIST,True,0.31,,,,,
+7,15:48:25,gesture,POINT,POINT,True,0.32,,,,,
+8,15:48:27,gesture,PEACE,PEACE,True,0.32,,,,,
+9,15:48:30,gesture,OPEN_HAND,OPEN_HAND,True,0.32,,,,,
+10,15:48:34,gesture,FIST,FIST,True,0.31,,,,,
+11,15:48:36,gesture,POINT,POINT,True,0.35,,,,,
+12,15:48:39,gesture,POINT,POINT,True,0.35,,,,,

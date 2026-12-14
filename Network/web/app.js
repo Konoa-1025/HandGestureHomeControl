@@ -41,6 +41,7 @@ async function updateStatus() {
         updateCombo(status.combo);
         highlightComboRows(status.combo);
         updateActionLog(status.actions);
+        updateExperiment(status.experiment);
         document.getElementById("restart-box").hidden = !status.restart_needed;
         show("connection", "接続中");
     } catch (error) {
@@ -166,6 +167,7 @@ function updateActionLog(actions) {
 // ---------- 家電タブ(見るだけ) ----------
 
 let lastHomeText = ""; // 中身が変わったときだけ表を作り直す
+let homeAppliances = []; // 家電マップ(課題研究タブでも、家電の名前と方向を出すのに使う)
 
 function addCell(row, text) {
     // 表の行に、マスを1つ足す。空のときは「-」
@@ -202,6 +204,8 @@ function findAppliance(appliances, device) {
 }
 
 function showHome(home) {
+    homeAppliances = home.appliances;
+
     // ---- 家電の状態 ----
     const deviceTable = document.getElementById("device-table");
     deviceTable.textContent = "";
@@ -277,6 +281,108 @@ updateHome();
 setInterval(updateHome, 1000); // 1秒ごと
 updateStatus();
 setInterval(updateStatus, 500); // 0.5秒ごと
+
+// ---------- 課題研究(実験) ----------
+// 開始・中止を送るだけ。お題を出す・数えるのは main と experimentManager
+
+const GESTURE_LABELS = {
+    OPEN_HAND: "パー (OPEN_HAND)",
+    FIST: "グー (FIST)",
+    POINT: "指差し (POINT)",
+    PEACE: "チョキ (PEACE)",
+};
+
+const EXPERIMENT_NOTES = {
+    gesture: "お題の手を出してください。最初に確定したジェスチャーを答えにします。手が映ってから確定するまでが反応時間です。実験中は家電を操作しません。",
+    pointing: "お題の方向を指差してください。手が映ってから方向が確定するまでが反応時間です。実験中は家電を操作しません。",
+    combo: "お題の家電を指差して、コンボを最後まで入力してください。家電を選んでからコンボが終わるまでが反応時間です。家電は実際に動きます。",
+};
+
+function targetText(type, target) {
+    // お題を画面に出す文字にする
+    if (target === null || target === undefined) return "-";
+    if (type === "gesture") return GESTURE_LABELS[target] || target;
+    if (type === "pointing") return directionLabel(target) + " (" + target + ")";
+    // コンボ：{appliance, gestures, action}
+    const appliance = findAppliance(homeAppliances, target.appliance);
+    const name = appliance === null ? target.appliance : appliance.display_name;
+    const point = appliance === null ? "" : directionLabel(appliance.abstract) + "を指差し → ";
+    return name + "：" + point + target.gestures.join(" → ");
+}
+
+function phaseText(type, phase) {
+    if (phase === "WAIT_NO_HAND") return "手を下ろしてください";
+    if (phase === "READY") return type === "combo" ? "家電を指差してください" : "お題の手を出してください";
+    if (phase === "MEASURING") return "測っています…";
+    return "-";
+}
+
+function updateExperiment(info) {
+    if (!info) return;
+
+    document.getElementById("experiment-start").disabled = info.running;
+    document.getElementById("experiment-stop").disabled = !info.running;
+    show("experiment-file", info.file);
+    document.getElementById("angle-error-head").hidden = (info.type !== "pointing");
+
+    if (info.running) {
+        show("experiment-progress", (info.index + 1) + " / " + info.total + " 回目");
+        show("experiment-target", targetText(info.type, info.target));
+        show("experiment-message", phaseText(info.type, info.phase));
+    } else {
+        show("experiment-progress", info.total > 0 ? "終わり（" + info.summary.reduce((sum, row) => sum + row.count, 0) + " / " + info.total + " 回）" : "-");
+        show("experiment-target", "-");
+        show("experiment-message", "-");
+    }
+
+    // 1つ前の結果
+    const last = info.last;
+    if (last) {
+        const mark = last.correct ? "○ 正解" : "× まちがい";
+        const time = last.reaction_seconds === null ? "" : "　" + last.reaction_seconds + " 秒";
+        show("experiment-last", "前回：" + mark + "（" + last.result + "）" + time);
+    } else {
+        show("experiment-last", "-");
+    }
+
+    // 結果の表(お題ごと)
+    const tbody = document.getElementById("experiment-table");
+    tbody.innerHTML = "";
+    for (const row of info.summary) {
+        const tr = document.createElement("tr");
+        addCell(tr, row.target);
+        addCell(tr, row.count);
+        addCell(tr, row.correct);
+        addCell(tr, row.rate + " %");
+        addCell(tr, row.reaction === null ? "-" : row.reaction + " 秒");
+        if (info.type === "pointing") {
+            addCell(tr, row.angle_error === null ? "-" : row.angle_error + " 度");
+        }
+        tbody.appendChild(tr);
+    }
+}
+
+function showExperimentNote() {
+    const type = document.getElementById("experiment-type").value;
+    show("experiment-note", EXPERIMENT_NOTES[type]);
+}
+document.getElementById("experiment-type").addEventListener("change", showExperimentNote);
+showExperimentNote();
+
+document.getElementById("experiment-start").addEventListener("click", async () => {
+    const type = document.getElementById("experiment-type").value;
+    const count = Number(document.getElementById("experiment-count").value);
+    if (!Number.isInteger(count) || count < 1 || count > 20) {
+        alert("回数は1〜20にしてください");
+        return;
+    }
+    await postJson("/api/experiment/start", { experiment: type, count: count });
+});
+
+document.getElementById("experiment-stop").addEventListener("click", async () => {
+    if (!confirm("実験を中止しますか？（ここまでの結果はCSVに残ります）")) return;
+    await postJson("/api/experiment/stop", {});
+});
 
 // ---------- 設定 ----------
 // 設定は最初と保存のあとだけ読み込む(ポーリングで読み直すと、入力中の値が消えるため)

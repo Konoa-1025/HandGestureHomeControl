@@ -30,6 +30,14 @@ tr.selected { background: #dfd; } /* コンボ中の家電 */
 .power-on { color: #2a7; font-weight: bold; }
 .note { color: #888; font-size: 12px; }
 
+/* 課題研究 */
+.experiment-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.experiment-controls input[type="number"] { width: 4em; }
+#experiment-box { background: #f4f8f4; border: 2px solid #4a7; border-radius: 8px; padding: 8px; text-align: center; margin: 8px 0; }
+#experiment-target { font-size: 28px; font-weight: bold; margin: 8px 0; }
+#experiment-message { font-size: 18px; }
+#experiment-last { color: #555; }
+
 /* 設定 */
 #settings-form label { display: block; margin: 6px 0; }
 #settings-form input[type="text"], #settings-form input[type="password"], #settings-form select { width: 100%; box-sizing: border-box; }

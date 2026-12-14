@@ -68,6 +68,7 @@ main.py
 - [ ] Codex が入れたものの取捨選択（下の一覧）
   - [x] 2026-12-14：Python 3.8 対応（`__future__`・mediapipe の import の位置）、コンボの `next_input_at`。uv の Python 3.8.20 で全ファイルの文法と import を確認済み
 - [x] 2026-12-14：既存の問題を修正（modelManager の PipeTRT import、initializer の二重初期化、cameraManager の webcam を OS で切り替え）
+- [ ] 2026-12-14：課題研究タブ（実験）を作成、実機では未確認。`experimentManager` がお題を出して数え、`Data/experiments/日時_種類.csv` に1回ごとに保存。ジェスチャー／指差し（実験中は家電を動かさない）／コンボ（家電は動く）。反応時間は、ジェスチャーと指差しが「手が映ってから確定まで」、コンボが「家電を選んでから終わりまで」。web からは開始と中止だけ
 - [ ] Jetson で確認（Python 3.8 + PipeTRT、スマホで見ながら）
 - [ ] 実験とレポートの「結果」の章 → main にマージ
 

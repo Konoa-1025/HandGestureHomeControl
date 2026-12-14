@@ -85,6 +85,11 @@ class Handler(BaseHTTPRequestHandler):
             change = {"type": "restart"}
         elif path == "/api/stop":
             change = {"type": "stop"}
+        elif path == "/api/experiment/start" and data.get("experiment") in ("gesture", "pointing", "combo") \
+                and isinstance(data.get("count"), int) and 1 <= data["count"] <= 20:
+            change = {"type": "experiment_start", "experiment": data["experiment"], "count": data["count"]}
+        elif path == "/api/experiment/stop":
+            change = {"type": "experiment_stop"}
         else:
             self.send_json(404, {"ok": False, "message": "Not Found"})
             return
