@@ -211,9 +211,49 @@ def check_combo():
     for combo in candidates:
         if combo["gestures"] == gesture_history:
             action = combo["action"]
+            #!reset_comboで消える前に、どの家電だったかを取っておく(操作の記録に使う)
+            appliance = selected_appliance
 
             reset_combo()
 
-            return {"status": "COMPLETED","action": action}
+            return {"status": "COMPLETED","action": action,"appliance": appliance}
 
     return {"status": "WAITING","action": None}
+
+
+def get_combo_list():
+    #?webの「家電」タブに見せる、登録されているコンボの一覧
+    combo_list = []
+
+    for combo in combos:
+        combo_list.append({
+            "appliance": combo["appliances"],
+            "gestures": list(combo["gestures"]), #!コピーして渡す
+            "action": combo["action"],
+        })
+
+    return combo_list
+
+
+def get_combo_info():
+    #?webに見せるコンボの状態
+    if not combo_active:
+        return {"active": False,"appliance": None,"history": [],"remaining": None}
+
+    if combo_started_at is None:
+        return {"active": False,"appliance": None,"history": [],"remaining": None}
+
+    now = time.monotonic()
+
+    #?残り時間 = タイムアウトまでの時間 - コンボを始めてからたった時間
+    remaining = timeout_seconds - (now - combo_started_at)
+
+    if remaining < 0:
+        remaining = 0
+
+    return {
+        "active": True,
+        "appliance": selected_appliance,
+        "history": list(gesture_history), #!コピーして渡す(このファイルで後から書き換えても影響しないように)
+        "remaining": round(remaining, 1)
+    }

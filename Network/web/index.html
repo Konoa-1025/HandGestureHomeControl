@@ -18,11 +18,25 @@
     </div>
     <p id="restart-box" hidden>設定を反映するには再起動が必要です</p>
 
-    <img id="video" src="/stream.mjpg" alt="カメラ映像">
+    <!-- 映像の上に重ねるものの表示・非表示(このスマホの画面だけ変わる) -->
+    <div class="overlay-switches">
+        <label><input type="checkbox" id="show-direction" checked> 方向の図</label>
+    </div>
+
+    <!-- 映像の上に、透明なSVGを重ねて描く -->
+    <div id="video-box">
+        <img id="video" src="/stream.mjpg" alt="カメラ映像">
+
+        <!-- 方向の図(薄く、右下に) -->
+        <svg id="video-direction-map" class="direction-map" viewBox="-100 -100 200 200">
+            <line id="video-direction-map-line" class="angle-line" x1="0" y1="0" x2="0" y2="0" visibility="hidden"></line>
+        </svg>
+    </div>
 
     <!-- タブ：ボタンを押すと、同じ data-tab の名前のページだけ表示する -->
     <nav class="tabs">
         <button type="button" data-tab="status" class="active">状態</button>
+        <button type="button" data-tab="home">家電</button>
         <button type="button" data-tab="camera">カメラ</button>
         <button type="button" data-tab="other">家・効果音</button>
         <button type="button" data-tab="log">ログ</button>
@@ -30,14 +44,55 @@
 
     <section class="tab-page" id="tab-status">
         <dl>
+            <dt>起動してから</dt> <dd id="uptime">-</dd>
             <dt>FPS</dt>        <dd id="fps">-</dd>
             <dt>CPU</dt>        <dd id="cpu">-</dd>
             <dt>メモリ</dt>      <dd id="memory">-</dd>
+            <dt>Cascade</dt>    <dd id="cascade-mode">-</dd>
             <dt>手</dt>         <dd id="hand">-</dd>
-            <dt>ジェスチャー</dt> <dd id="gesture">-</dd>
+            <dt>ジェスチャー（確定前）</dt> <dd id="raw-gesture">-</dd>
+            <dt>ジェスチャー（確定）</dt>  <dd id="gesture">-</dd>
+            <dt>角度</dt>        <dd id="angle">-</dd>
             <dt>方向</dt>        <dd id="direction">-</dd>
             <dt>反転</dt>        <dd id="flip">-</dd>
         </dl>
+
+        <!-- 指差しの方向：8つの扇は app.js で作る。確定した方向の扇に色がつき、赤い線がいまの角度 -->
+        <h3>指差しの方向</h3>
+        <svg id="direction-map" class="direction-map" viewBox="-100 -100 200 200" width="220" height="220">
+            <line id="direction-map-line" class="angle-line" x1="0" y1="0" x2="0" y2="0" visibility="hidden"></line>
+        </svg>
+
+        <h3>コンボ</h3>
+        <dl>
+            <dt>家電</dt>     <dd id="combo-appliance">-</dd>
+            <dt>入力した手</dt> <dd id="combo-history">-</dd>
+            <dt>残り時間</dt>  <dd id="combo-remaining">-</dd>
+        </dl>
+
+        <h3>操作の記録（新しい順）</h3>
+        <ul id="action-log"></ul>
+    </section>
+
+    <!-- 家電：見るだけ(ここから家電は動かさない。操作はハンドジェスチャーだけ) -->
+    <section class="tab-page" id="tab-home" hidden>
+        <h3>家電の状態</h3>
+        <p class="note">家電に問い合わせた値ではなく、このプログラムが最後に送った命令から考えた状態です（リモコンなどで変えた分は入りません）</p>
+        <table>
+            <thead>
+                <tr><th>家電</th><th>電源</th><th>その他</th></tr>
+            </thead>
+            <tbody id="device-table"></tbody>
+        </table>
+
+        <h3>コンボ一覧</h3>
+        <p class="note">指差しで家電を選んでから、手を順番に出すと動きます。コンボ中の家電の行に色がつきます</p>
+        <table>
+            <thead>
+                <tr><th>家電</th><th>指差し</th><th>手の順番</th><th>アクション</th></tr>
+            </thead>
+            <tbody id="combo-table"></tbody>
+        </table>
     </section>
 
     <!-- カメラと家・効果音は1つのフォーム。どちらのタブの「保存」でも全部まとめて送る -->

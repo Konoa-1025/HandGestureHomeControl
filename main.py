@@ -24,6 +24,7 @@ import Managers.recognitionManager as recognize
 import Managers.appliancesManager as appliances
 import Managers.comboManager as combo
 import Managers.actionManager as action
+import Managers.echonetManager as echonet
 import Managers.previewManager as preview
 import Managers.feedbackManager as feedback
 import Managers.webManager as web
@@ -102,6 +103,32 @@ def handle_web_changes(status):
     return None
 
 
+ACTION_LOG_MAX = 5 #?webに見せる操作の記録の件数
+
+def add_action_log(status, appliance, action_name, success):
+    #?家電を操作した記録を1件足す。新しいものを一番上(0番目)に入れる
+    record = {
+        "time": time.strftime("%H:%M:%S"),
+        "appliance": appliance,
+        "action": action_name,
+        "success": bool(success),
+    }
+    status["actions"].insert(0, record)
+
+    #!増えすぎないように、一番古いもの(一番下)を消す
+    if len(status["actions"]) > ACTION_LOG_MAX:
+        status["actions"].pop()
+
+
+def make_home_view():
+    #?webの「家電」タブに見せるもの。3つのManagerから集める
+    return {
+        "devices": echonet.get_device_states(),  #?家電の状態(ECHONETの機器ごと)
+        "appliances": appliances.get_appliances(), #?家電の名前と指差しの方向
+        "combos": combo.get_combo_list(),         #?コンボの一覧
+    }
+
+
 def main():
     #?返り値：再起動するならTrue
     restart = False
@@ -116,6 +143,12 @@ def main():
     #?設定画面に見せるもの(パスワードなし)
     web.publish_settings(figload.make_settings_view(figload.load_user_config()))
 
+    #?「家電」タブに見せるもの(このあとは、家電を操作したときだけ送り直す)
+    web.publish_home(make_home_view())
+
+    #?初期化が終わったので、画面を開くURLを表示する
+    web.show_urls()
+
     #?カメラの起動
     if not camera.start_camera():
             p.error("カメラを1台も開くことができませんでした")
@@ -124,7 +157,14 @@ def main():
 
     #?webに渡す状態。ループの中で書き換えていく
     status = {"fps": 0.0, "cpu": None, "memory": None, "hand": False, "gesture": None, "direction": None,
-                "flip": setting_config["camera"]["flip"], "restart_needed": False}
+                "flip": setting_config["camera"]["flip"], "restart_needed": False,
+                "uptime": 0,           #?起動してからの秒数
+                "cascade_mode": None,  #?high / low
+                "raw_gesture": None,   #?確定前のジェスチャー
+                "angle": None,         #?指差しの角度(右が0度、反時計回りが+)
+                "combo": combo.get_combo_info(),
+                "actions": []}         #?操作の記録(add_action_logで足す)
+    start_time = time.monotonic()
     last_loop_time = time.monotonic()
 
     try:
@@ -141,6 +181,10 @@ def main():
             last_loop_time = now
             status["cpu"] = system.get_cpu()
             status["memory"] = system.get_mem()
+            status["uptime"] = round(now - start_time)
+            #!この下はcontinueで飛ばされることがあるので、毎回見せたいものはここで入れる
+            status["cascade_mode"] = cascade.get_mode()
+            status["combo"] = combo.get_combo_info()
 
             front_frame = camera.read_frame("front")
 
@@ -168,6 +212,8 @@ def main():
             if not last_is_hand: #!
                 status["gesture"] = None
                 status["direction"] = None
+                status["raw_gesture"] = None
+                status["angle"] = None
                 wait_point_release = False
             if not last_is_hand: #!
                 wait_point_release = False
@@ -175,10 +221,12 @@ def main():
                     combo_result = combo.combo_process({"confirmed_gesture": None,"confirmed_direction": None})
                 continue
             #?家電選択とコンボ
-            
+
             gesture = recognize.gesture_process(hand_landmarks)#?返り値：確定ジェスチャ,方向
             status["gesture"] = gesture["confirmed_gesture"]
             status["direction"] = gesture["confirmed_direction"]
+            status["raw_gesture"] = gesture["raw_gesture"]
+            status["angle"] = gesture["angle"]
 
             if wait_point_release:
                 if gesture["confirmed_gesture"] == "POINT":
@@ -211,7 +259,9 @@ def main():
                         feedback.feedback("start","start")
                         wait_point_release = True
                     #!ここでActionManagerへ送る
-                    action.action_process(combo_result["action"])
+                    action_success = action.action_process(combo_result["action"]) #?返り値：成功したらTrue
+                    add_action_log(status, combo_result["appliance"], combo_result["action"], action_success)
+                    web.publish_home(make_home_view()) #?家電の状態が変わったので送り直す
                 elif combo_status == "FAILED":
                     feedback.feedback("cancel",combo_status)
                     p.error("登録されたコンボと一致しませんでした")

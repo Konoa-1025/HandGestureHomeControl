@@ -24,7 +24,7 @@ FILES = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    functions = {} #?webManagerから渡される関数(get_status, get_frame, get_settings, get_logs, read_log_file, put_change)
+    functions = {} #?webManagerから渡される関数(get_status, get_frame, get_settings, get_home, get_logs, read_log_file, put_change)
 
     def do_GET(self):
         url = urlparse(self.path) #?"/api/logs/file?name=xxx" を、パスとクエリ(?の後ろ)に分ける
@@ -37,6 +37,10 @@ class Handler(BaseHTTPRequestHandler):
         #?/api/settings：今の設定(パスワードなし)と選択肢
         elif path == "/api/settings":
             self.send_json(200, Handler.functions["get_settings"]())
+
+        #?/api/home：家電の状態とコンボの一覧(「家電」タブ)
+        elif path == "/api/home":
+            self.send_json(200, Handler.functions["get_home"]())
 
         #?/api/logs：直近のログとログファイルの一覧
         elif path == "/api/logs":

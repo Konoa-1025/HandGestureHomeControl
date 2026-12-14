@@ -4,7 +4,31 @@ body { font-family: sans-serif; margin: 16px; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
 dt { color: #888; }
 dd { margin: 0; font-weight: bold; }
-#video { width: 100%; background: #000; aspect-ratio: 16 / 9; }
+#video { display: block; width: 100%; background: #000; aspect-ratio: 16 / 9; }
+
+/* 映像の上に重ねる(video-boxを基準に、SVGを上に置く) */
+#video-box { position: relative; }
+.overlay-switches { display: flex; gap: 16px; margin-bottom: 4px; }
+#video-direction-map { position: absolute; right: 8px; bottom: 8px; width: 28%; height: auto; opacity: 0.5; pointer-events: none; }
+
+/* 指差しの方向の図 */
+.wedge { fill: #eee; stroke: #bbb; stroke-width: 1; }
+.wedge.active { fill: #4a7; }
+.wedge-label { font-size: 12px; text-anchor: middle; dominant-baseline: middle; fill: #333; }
+.angle-line { stroke: #c33; stroke-width: 3; stroke-linecap: round; }
+
+/* 操作の記録 */
+#action-log { padding-left: 20px; font-family: monospace; }
+#action-log .success { color: #2a7; }
+#action-log .failure { color: #c33; }
+
+/* 家電タブの表 */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: left; }
+th { background: #eee; }
+tr.selected { background: #dfd; } /* コンボ中の家電 */
+.power-on { color: #2a7; font-weight: bold; }
+.note { color: #888; font-size: 12px; }
 
 /* 設定 */
 #settings-form label { display: block; margin: 6px 0; }

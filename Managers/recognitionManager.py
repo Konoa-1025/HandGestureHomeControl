@@ -42,4 +42,15 @@ def gesture_process(hand_landmarks):
 
     recognized_gesture = stabilizer.stabilizer_process(raw_gesture,point_data)#?返り値 確定したジェスチャ,確定した方向
 
+    #?webに見せるため、確定前のジェスチャーも入れる
+    recognized_gesture["raw_gesture"] = raw_gesture["name"]
+
+    #?webに見せるため、指差しの角度も入れる(指差しでないとき・角度が取れないときはNone)
+    if point_data is None:
+        recognized_gesture["angle"] = None
+    elif point_data["angle"] == "UNKNOWN":
+        recognized_gesture["angle"] = None
+    else:
+        recognized_gesture["angle"] = round(point_data["angle"], 1)
+
     return recognized_gesture

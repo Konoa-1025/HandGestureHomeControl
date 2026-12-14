@@ -34,6 +34,20 @@ def Initialization(settings):
     return True
 
 
+def get_appliances():
+    #?webの「家電」タブに見せる、家電の名前と指差しの方向
+    appliance_list = []
+
+    for appliance in appliances:
+        appliance_list.append({
+            "device": appliance["device"],
+            "display_name": appliance["display_name"],
+            "abstract": appliance["abstract"], #?指差しの方向(UPなど)
+        })
+
+    return appliance_list
+
+
 def select_appliance_abstract(direction):
     for appliance in appliances:
         if appliance["abstract"] == direction:

@@ -6,18 +6,41 @@ function show(id, value) {
     document.getElementById(id).textContent = (value === null || value === undefined) ? "-" : value;
 }
 
+function formatTime(seconds) {
+    // 秒を「1時間2分3秒」の形にする
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    if (hours > 0) {
+        return `${hours}時間${minutes}分${secs}秒`;
+    }
+    if (minutes > 0) {
+        return `${minutes}分${secs}秒`;
+    }
+    return `${secs}秒`;
+}
+
 async function updateStatus() {
     try {
         const res = await fetch("/api/status");
         const status = await res.json();
 
+        show("uptime", status.uptime === undefined ? null : formatTime(status.uptime));
         show("fps", status.fps);
         show("cpu", status.cpu === null ? null : status.cpu + " %");
         show("memory", status.memory === null ? null : status.memory + " %");
+        show("cascade-mode", status.cascade_mode);
         show("hand", status.hand ? "あり" : "なし");
+        show("raw-gesture", status.raw_gesture);
         show("gesture", status.gesture);
+        show("angle", status.angle === null || status.angle === undefined ? null : status.angle + " 度");
         show("direction", status.direction);
         show("flip", status.flip);
+        updateDirectionMap("direction-map", status.direction, status.angle);
+        updateDirectionMap("video-direction-map", status.direction, status.angle);
+        updateCombo(status.combo);
+        highlightComboRows(status.combo);
+        updateActionLog(status.actions);
         document.getElementById("restart-box").hidden = !status.restart_needed;
         show("connection", "接続中");
     } catch (error) {
@@ -26,6 +49,232 @@ async function updateStatus() {
     }
 }
 
+// ---------- 指差しの方向の図 ----------
+// 角度は「右が0度、反時計回りが+」(Recognizers/pointingEstimator.py と同じ)
+// 8つの方向は、真ん中の角度から±22.5度ずつの扇
+
+const DIRECTIONS = [
+    { name: "RIGHT",      label: "右",   center: 0 },
+    { name: "UP_RIGHT",   label: "右上", center: 45 },
+    { name: "UP",         label: "上",   center: 90 },
+    { name: "UP_LEFT",    label: "左上", center: 135 },
+    { name: "LEFT",       label: "左",   center: 180 },
+    { name: "DOWN_LEFT",  label: "左下", center: 225 },
+    { name: "DOWN",       label: "下",   center: 270 },
+    { name: "DOWN_RIGHT", label: "右下", center: 315 },
+];
+const SVG_NS = "http://www.w3.org/2000/svg"; // SVGの部品を作るときに必要な名前
+const RADIUS = 90; // 円の半径(viewBoxが-100〜100なので、少し内側)
+
+function pointOnCircle(angle, radius) {
+    // 角度と半径から、円の上の点(x, y)を求める
+    // 画面(SVG)はyが下向きに増えるので、yの符号を反対にする
+    const rad = angle * Math.PI / 180;
+    return { x: radius * Math.cos(rad), y: -radius * Math.sin(rad) };
+}
+
+// 方向の図は2か所にある(状態タブ："direction-map"、映像の上："video-direction-map")
+// どちらも同じ関数で作る。mapIdで、どちらの図かを指定する
+
+function makeDirectionMap(mapId) {
+    // 最初に1回だけ、8つの扇と文字を作る
+    const svg = document.getElementById(mapId);
+    const line = document.getElementById(mapId + "-line");
+
+    for (const direction of DIRECTIONS) {
+        const start = pointOnCircle(direction.center - 22.5, RADIUS);
+        const end = pointOnCircle(direction.center + 22.5, RADIUS);
+
+        // 扇の形：中心(0,0) → 扇の始まりまで直線 → 円弧で終わりまで → 中心に戻る
+        const wedge = document.createElementNS(SVG_NS, "path");
+        // idは図ごとに分ける(同じidが2つあると、片方しか見つからないため)
+        wedge.setAttribute("id", mapId + "-" + direction.name);
+        wedge.setAttribute("class", "wedge");
+        wedge.setAttribute("d", `M 0 0 L ${start.x} ${start.y} A ${RADIUS} ${RADIUS} 0 0 0 ${end.x} ${end.y} Z`);
+        svg.insertBefore(wedge, line); // 赤い線が扇に隠れないように、線より前(下)に入れる
+
+        const labelPoint = pointOnCircle(direction.center, RADIUS * 0.65);
+        const text = document.createElementNS(SVG_NS, "text");
+        text.setAttribute("x", labelPoint.x);
+        text.setAttribute("y", labelPoint.y);
+        text.setAttribute("class", "wedge-label");
+        text.textContent = direction.label;
+        svg.insertBefore(text, line);
+    }
+}
+
+function updateDirectionMap(mapId, direction, angle) {
+    // 確定した方向の扇に色をつける
+    for (const d of DIRECTIONS) {
+        const wedge = document.getElementById(mapId + "-" + d.name);
+        wedge.classList.toggle("active", d.name === direction);
+    }
+
+    // いまの角度(確定前)を赤い線で表示する
+    const line = document.getElementById(mapId + "-line");
+    if (angle === null || angle === undefined) {
+        line.setAttribute("visibility", "hidden");
+        return;
+    }
+    const tip = pointOnCircle(angle, RADIUS);
+    line.setAttribute("x2", tip.x);
+    line.setAttribute("y2", tip.y);
+    line.setAttribute("visibility", "visible");
+}
+
+// 映像の上に重ねるものの表示・非表示
+document.getElementById("show-direction").addEventListener("change", (event) => {
+    document.getElementById("video-direction-map").hidden = !event.target.checked;
+});
+
+// ---------- コンボ ----------
+
+function updateCombo(combo) {
+    if (combo === undefined || !combo.active) {
+        show("combo-appliance", "コンボ中ではありません");
+        show("combo-history", null);
+        show("combo-remaining", null);
+        return;
+    }
+    show("combo-appliance", combo.appliance);
+    show("combo-history", combo.history.length === 0 ? null : combo.history.join(" → "));
+    show("combo-remaining", combo.remaining + " 秒");
+}
+
+// ---------- 操作の記録 ----------
+
+function updateActionLog(actions) {
+    const list = document.getElementById("action-log");
+    list.textContent = "";
+
+    if (actions === undefined || actions.length === 0) {
+        const item = document.createElement("li");
+        item.textContent = "まだありません";
+        list.appendChild(item);
+        return;
+    }
+
+    for (const record of actions) {
+        const item = document.createElement("li");
+        const result = record.success ? "成功" : "失敗";
+        item.textContent = `${record.time}  ${record.appliance}  ${record.action}  ${result}`;
+        item.className = record.success ? "success" : "failure";
+        list.appendChild(item);
+    }
+}
+
+// ---------- 家電タブ(見るだけ) ----------
+
+let lastHomeText = ""; // 中身が変わったときだけ表を作り直す
+
+function addCell(row, text) {
+    // 表の行に、マスを1つ足す。空のときは「-」
+    const cell = document.createElement("td");
+    if (text === null || text === undefined || text === "") {
+        cell.textContent = "-";
+    } else {
+        cell.textContent = text;
+    }
+    row.appendChild(cell);
+    return cell;
+}
+
+function powerText(power) {
+    if (power === true) return "ON";
+    if (power === false) return "OFF";
+    return "不明"; // まだ一度も送っていない
+}
+
+function directionLabel(name) {
+    // "UP_LEFT" → "左上"(方向の図と同じ名前)
+    for (const direction of DIRECTIONS) {
+        if (direction.name === name) return direction.label;
+    }
+    return name;
+}
+
+function findAppliance(appliances, device) {
+    // コンボの家電(LIGHTなど)から、名前と指差しの方向を探す
+    for (const appliance of appliances) {
+        if (appliance.device === device) return appliance;
+    }
+    return null;
+}
+
+function showHome(home) {
+    // ---- 家電の状態 ----
+    const deviceTable = document.getElementById("device-table");
+    deviceTable.textContent = "";
+
+    for (const device of home.devices) {
+        const row = document.createElement("tr");
+        // ECHONETのCSVには日本語の名前がないので、家電マップに同じ機器があればその名前を使う
+        const appliance = findAppliance(home.appliances, device.device);
+        if (appliance === null) {
+            addCell(row, device.display_name);
+        } else {
+            addCell(row, appliance.display_name);
+        }
+        const powerCell = addCell(row, powerText(device.power));
+        if (device.power === true) powerCell.className = "power-on";
+        addCell(row, device.detail);
+        deviceTable.appendChild(row);
+    }
+
+    // ---- コンボ一覧 ----
+    const comboTable = document.getElementById("combo-table");
+    comboTable.textContent = "";
+
+    for (const combo of home.combos) {
+        const appliance = findAppliance(home.appliances, combo.appliance);
+        const row = document.createElement("tr");
+        row.dataset.device = combo.appliance; // コンボ中の家電に色をつけるときに使う
+
+        if (appliance === null) {
+            addCell(row, combo.appliance);
+            addCell(row, null);
+        } else {
+            addCell(row, appliance.display_name);
+            addCell(row, directionLabel(appliance.abstract));
+        }
+        addCell(row, combo.gestures.join(" → "));
+        addCell(row, combo.action);
+        comboTable.appendChild(row);
+    }
+}
+
+function highlightComboRows(combo) {
+    // コンボ中の家電の行に色をつける(状態は0.5秒ごとに届くので、ここで毎回つけ直す)
+    let selected = null;
+    if (combo !== undefined && combo.active) {
+        selected = combo.appliance;
+    }
+    document.querySelectorAll("#combo-table tr").forEach((row) => {
+        row.classList.toggle("selected", row.dataset.device === selected);
+    });
+}
+
+async function updateHome() {
+    try {
+        const res = await fetch("/api/home");
+        const home = await res.json();
+
+        const homeText = JSON.stringify(home);
+        if (homeText === lastHomeText) return;
+        lastHomeText = homeText;
+
+        // 起動直後でまだ届いていないときは空の{}なので、表を作らない
+        if (home.devices === undefined) return;
+        showHome(home);
+    } catch (error) {
+        // 接続できないときは何もしない(上の「接続できません」で分かる)
+    }
+}
+
+makeDirectionMap("direction-map");
+makeDirectionMap("video-direction-map");
+updateHome();
+setInterval(updateHome, 1000); // 1秒ごと
 updateStatus();
 setInterval(updateStatus, 500); // 0.5秒ごと
 
