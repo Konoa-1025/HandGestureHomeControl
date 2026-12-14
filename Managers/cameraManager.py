@@ -4,6 +4,7 @@
 
 import cv2
 import platform
+import subprocess
 from pathlib import Path
 import Utils.logger as p
 
@@ -128,6 +129,20 @@ def set_webcam(capture, connection):
     fps = capture.get(cv2.CAP_PROP_FPS)
     p.info(f"webcamの設定:{width}x{height} {fps}fps")
 
+def set_fps_priority(device_id):
+    #?Linuxだけ：暗いときにカメラがfpsを下げないようにする(露光よりfpsを優先)
+    #!OpenCVにはこの設定がないので、v4l2-ctl(v4l-utils)を呼ぶ。抜き差し・再起動で元に戻るので、開くたびにかける
+    if platform.system() != "Linux":
+        return
+    try:
+        subprocess.run(
+            ["v4l2-ctl", "-d", f"/dev/video{device_id}", "-c", "exposure_auto_priority=0"],
+            check=True, capture_output=True, timeout=3
+        )
+        p.info("webcamをfps優先にしました(exposure_auto_priority=0)")
+    except (FileNotFoundError, subprocess.SubprocessError) as error:
+        p.warning(f"webcamをfps優先にできませんでした(v4l-utilsが必要): {error}")
+
 def try_open(camera):
     camera_id = camera.get("id", "unknown_camera")
     display_name = camera.get("display_name", camera_id)
@@ -168,6 +183,7 @@ def try_open(camera):
         #?webcamだけ、開けた後に解像度などを指定する
         if camera_type == "webcam":
             set_webcam(capture, connection)
+            set_fps_priority(source) #!C922は暗いと24fpsまで落ちるため
 
         p.success(f"{display_name}への接続に成功しました")
         if display_name == "iPhoneカメラ":

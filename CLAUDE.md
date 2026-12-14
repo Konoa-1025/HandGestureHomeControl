@@ -81,6 +81,8 @@ main.py
   - [ ] BGR：PipeTRT の `detect()` は BGR を受け取り中で RGB に変える。Cascade が RGB にしているので二重に変わっていた → `Models/pipetrt/highmodel.py` の `detect()` の直前で RGB→BGR に戻した（2026-12-14、Jetson で精度は未確認）
   - CPU がボトルネック（電源 MODE_20W_6CORE・jetson_clocks 済み、全コア 85〜100%、GPU 0〜7%、HGHC が 260%）
   - [ ] **一時的に main.py に時間の計測を入れている**（`lap()` / `report_timing()`、`#!計測` で検索）。5秒ごとに `[計測]` で区間ごとの平均 ms をログに出す。原因が分かったら消す
+  - 計測の結果①：Cascade が 15ms → `setup_config` の `cascade.resolution.high` が 2560×1440 でカメラ（1280×720）を**拡大**していた。high を 1280×720、low を 960×540 にして 5ms に
+  - 計測の結果②：その後は1ループ 42ms で固定＝カメラ待ち。C922 の `exposure_auto_priority` が 1（暗いと露光優先で fps を下げる）で 23.8fps だった。0 にすると 59.5fps（v4l2-ctl で確認）。抜き差し・再起動で戻るので、`cameraManager.set_fps_priority()` が Linux のときだけ開くたびに `v4l2-ctl` でかける（要 `sudo apt install v4l-utils`）。fps 優先だと暗い部屋で画面が暗くなる（4.7 の明るさの実験に関係）
   - PipeTRT v0.1.2 は手を1つだけ検出、右手左手の判定なし、自動でトラッキング（4.7 の右手左手の実験に関係）
 - [ ] 実験とレポートの「結果」の章 → main にマージ
   - 2026-12-14 決定：「結果」の小項目は全部はやらない。**A を先にやり、時間が余れば C**。B は動作確認（スクショ＋文章）、D は「今後の課題」に回す

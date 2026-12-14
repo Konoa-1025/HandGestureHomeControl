@@ -6,6 +6,7 @@
 #?   .venv/bin/python -m pip install -r requirements_jetson.txt
 #! --system-site-packages を必ず付ける（JetPack に入っている cv2・numpy・tensorrt を venv から見えるようにするため）
 #! opencv・numpy・tensorrt はここに書かない（pip で入れると JetPack のものを上書きしてしまう）
+#! pip ではないが sudo apt install v4l-utils も必要（cameraManager が v4l2-ctl でカメラを fps 優先にするため）
 #! PipeTRT が必要とするもの（pycuda など）は PipeTRT の README に従う
 
 psutil                  #? CPU・メモリ（systemManager）
