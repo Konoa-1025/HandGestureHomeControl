@@ -78,11 +78,13 @@ main.py
   - [x] 2026-12-14：モニター購入。`requirements.txt`（Mac）/ `requirements_jetson.txt`（Jetson）を作成。Jetson は `python3 -m venv --system-site-packages .venv`（JetPack の cv2・numpy・tensorrt を使うため）。uv の 3.8.20 で入ることを確認
   - Jetson のバージョン（venv から見えたもの）：cv2 5.0.0・numpy 1.17.4・TensorRT 8.5.2.2。cv2 は JetPack 標準（4.5 系）ではないので、pip で入れたものの可能性あり（`cv2.__file__` で確認）
   - [x] 起動できた。`setup_config` の `model.backend` を `pipetrt` にして、mediapipe 6fps → PipeTRT 26fps。Web カメラ（ロジクール）は `user_config` の `connection` に width/height/fps を書かないと 1280×720・60fps（720p60 のままがおすすめ。PipeTRT に渡すときは縮めるので）
-  - [ ] BGR：PipeTRT の `detect()` は BGR を受け取り中で RGB に変える。Cascade が RGB にしているので二重に変わっていた → `Models/pipetrt/highmodel.py` の `detect()` の直前で RGB→BGR に戻した（2026-12-14、Jetson で精度は未確認）
+  - [x] BGR：PipeTRT の `detect()` は BGR を受け取り中で RGB に変える。Cascade が RGB にしているので二重に変わっていた → `Models/pipetrt/highmodel.py` の `detect()` の直前で RGB→BGR に戻した（2026-12-14、Jetson で精度は未確認）
   - CPU がボトルネック（電源 MODE_20W_6CORE・jetson_clocks 済み、全コア 85〜100%、GPU 0〜7%、HGHC が 260%）
-  - [ ] **一時的に main.py に時間の計測を入れている**（`lap()` / `report_timing()`、`#!計測` で検索）。5秒ごとに `[計測]` で区間ごとの平均 ms をログに出す。原因が分かったら消す
+  - [x] main.py に一時的に時間の計測（`lap()` / `report_timing()`）を入れて原因を調べ、2026-12-14 に消した。ログは `Data/logs/2026-12-14_19-*.log` に残っている（レポートの「改善」に使える）
   - 計測の結果①：Cascade が 15ms → `setup_config` の `cascade.resolution.high` が 2560×1440 でカメラ（1280×720）を**拡大**していた。high を 1280×720、low を 960×540 にして 5ms に
   - 計測の結果②：その後は1ループ 42ms で固定＝カメラ待ち。C922 の `exposure_auto_priority` が 1（暗いと露光優先で fps を下げる）で 23.8fps だった。0 にすると 59.5fps（v4l2-ctl で確認）。抜き差し・再起動で戻るので、`cameraManager.set_fps_priority()` が Linux のときだけ開くたびに `v4l2-ctl` でかける（要 `sudo apt install v4l-utils`）。fps 優先だと暗い部屋で画面が暗くなる（4.7 の明るさの実験に関係）
+  - 結果：手なし 42ms（24fps）→ **21ms（約47fps）**、手あり 45ms（22fps）→ **30ms（約33fps）**。残りのカメラ 12〜15ms はほぼ次のフレーム待ち
+  - BGR 修正後の精度：mediapipe よりは悪いが「まぁまぁ」（本人の感想、2026-12-14）
   - PipeTRT v0.1.2 は手を1つだけ検出、右手左手の判定なし、自動でトラッキング（4.7 の右手左手の実験に関係）
 - [ ] 実験とレポートの「結果」の章 → main にマージ
   - 2026-12-14 決定：「結果」の小項目は全部はやらない。**A を先にやり、時間が余れば C**。B は動作確認（スクショ＋文章）、D は「今後の課題」に回す
