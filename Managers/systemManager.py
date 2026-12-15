@@ -69,6 +69,24 @@ def get_platform():
     return platform.system()
 
 
+def get_version():
+    #?今のバージョン(git のタグ)。例："v0.6.0"、タグの後にコミットがあれば "v0.6.0-3-gabc1234"
+    #!git がない・リポジトリでないときは "" を返す(画面に出さないだけ)
+    try:
+        result = subprocess.run(
+            ["git", "describe", "--tags", "--always"],
+            capture_output=True,
+            text=True,
+            timeout=2
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+    if result.returncode != 0:
+        return ""
+    return result.stdout.strip()
+
+
 def get_cpu():
     """
     CPU使用率を返す。

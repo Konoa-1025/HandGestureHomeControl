@@ -319,6 +319,7 @@ def main():
     status = {"fps": 0.0, "cpu": None, "memory": None, "hand": False, "gesture": None, "direction": None,
                 "flip": setting_config["camera"]["flip"], "restart_needed": False,
                 "uptime": 0,           #?起動してからの秒数
+                "version": system.get_version(), #?gitのタグ(webの一番下に出す)
                 "cascade_mode": None,  #?high / low
                 "raw_gesture": None,   #?確定前のジェスチャー
                 "angle": None,         #?指差しの角度(右が0度、反時計回りが+)

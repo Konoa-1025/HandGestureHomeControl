@@ -27,6 +27,8 @@ async function updateStatus() {
 
         show("uptime", status.uptime === undefined ? null : formatTime(status.uptime));
         show("fps", status.fps);
+        show("top-numbers", `${status.fps} fps / CPU ${status.cpu} %`);
+        show("version", status.version);
         show("idle", status.idle ? "省エネ中（人が動くと戻る）" : "全力");
         show("cpu", status.cpu === null ? null : status.cpu + " %");
         show("memory", status.memory === null ? null : status.memory + " %");
@@ -48,10 +50,12 @@ async function updateStatus() {
         updateRecorder(status.record, status.experiment);
         updateGuide(status.experiment);
         document.getElementById("restart-box").hidden = !status.restart_needed;
-        show("connection", "接続中");
+        show("connection", "接続OK");
+        document.getElementById("connection").className = "";
     } catch (error) {
         // main.pyが止まっているときなど
         show("connection", "接続できません");
+        document.getElementById("connection").className = "ng";
     }
 }
 
@@ -771,7 +775,16 @@ async function loadSettings() {
     addRow(otherArea, "効果音", makeSelect("sound", options.sound, config.sound.type));
 
     // ---- カメラタブ ----
-    addRow(cameraArea, "反転（全カメラ共通・すぐ反映）", makeSelect("flip", options.flip, config.camera.flip));
+    // 反転は「表示」にある(変えたらすぐ送る)。選択肢だけここで入れる
+    const flip = document.getElementById("view-flip");
+    flip.textContent = "";
+    for (const option of options.flip) {
+        const item = document.createElement("option");
+        item.value = option;
+        item.textContent = option;
+        flip.appendChild(item);
+    }
+    flip.value = config.camera.flip;
 
     // どの接続先を編集するか選ぶ
     const sources = config.camera.sources;
@@ -813,6 +826,17 @@ async function loadSettings() {
     });
     showSource(selectedSource);
 }
+
+// 反転：変えたらすぐ送る(読み込んだ設定の flip だけを変えて送る。mainがすぐ反映して保存する。再起動はしない)
+//!接続先などで入力中の値は送らない(それは「保存して再起動」で送る)
+document.getElementById("view-flip").addEventListener("change", async (event) => {
+    if (loadedSettings === null) return;
+    const data = JSON.parse(JSON.stringify(loadedSettings.user_config));
+    data.camera.flip = event.target.value;
+    if (await postJson("/api/settings", data)) {
+        loadedSettings.user_config.camera.flip = event.target.value;
+    }
+});
 
 document.getElementById("settings-form").addEventListener("submit", async (event) => {
     event.preventDefault(); // ページの再読み込みを止める
@@ -880,11 +904,13 @@ let moviePaused = false; // 一時停止ボタンで、止めるか再開する�
 
 function updateMovie(movie) {
     const state = document.getElementById("movie-state");
+    const pauseButton = document.getElementById("movie-pause");
     if (movie === undefined || !movie.active) {
         show("input", "カメラ");
-        state.textContent = "カメラの映像を使っています";
+        state.textContent = "今はカメラの映像です";
         state.className = "";
         moviePaused = false;
+        pauseButton.textContent = "一時停止";
         return;
     }
 
@@ -897,6 +923,7 @@ function updateMovie(movie) {
     state.textContent = "流しています：" + text;
     state.className = "playing";
     moviePaused = movie.paused;
+    pauseButton.textContent = movie.paused ? "再開" : "一時停止";
 
     // チェックは本体の値に合わせる(ほかのスマホで変えたときも分かるように)
     document.getElementById("movie-loop").checked = movie.loop;

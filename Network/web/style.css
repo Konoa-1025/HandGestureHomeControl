@@ -1,91 +1,160 @@
 /* Network/web/style.css */
 /* 役割：スマホ用の画面の見た目 */
-body { font-family: sans-serif; margin: 16px; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
-dt { color: #888; }
-dd { margin: 0; font-weight: bold; }
-#video { display: block; width: 100%; background: #000; aspect-ratio: 16 / 9; }
+/* 配色は発表のスライドに合わせる：生成りの背景・黒い文字・からし色の線 */
 
+:root {
+    --paper: #faf8f2;       /* 背景(生成り) */
+    --ink: #1e1e1e;         /* 文字(ほぼ黒) */
+    --gray: #77746c;        /* 薄い文字 */
+    --line: #d9d4c7;        /* 薄い線 */
+    --mustard: #f0b83c;     /* からし色(下線・選んでいるもの) */
+    --mustard-light: #fbecc4; /* からし色の薄いもの(流している・実験中の箱) */
+    --red: #c8452f;         /* 停止・失敗・切れている */
+    --green: #3f8a4f;       /* 成功・電源オン */
+}
+
+body {
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+    margin: 0 auto;
+    padding: 12px;
+    max-width: 960px;
+    background: var(--paper);
+    color: var(--ink);
+}
+a { color: var(--ink); }
+small { font-size: 11px; font-weight: normal; color: var(--gray); }
+
+/* からし色の太い下線(スライドの見出しと同じ。文字の下半分に重ねる) */
+.marker { background: linear-gradient(transparent 62%, var(--mustard) 62%); padding: 0 2px; }
+
+/* ---------- 一番上 ---------- */
+.top { display: flex; align-items: baseline; gap: 8px; border-bottom: 2px solid var(--ink); padding-bottom: 4px; }
+.top h1 { flex: 1; margin: 0; font-size: clamp(15px, 5vw, 24px); font-weight: 800; letter-spacing: 0.01em; }
+#connection { font-size: 12px; color: var(--gray); white-space: nowrap; }
+#connection.ng { color: var(--red); font-weight: bold; }
+.top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+#top-numbers { color: var(--gray); }
+.controls { display: flex; gap: 6px; }
+#stop-button { color: var(--red); }
+#restart-box { background: var(--mustard-light); border-left: 4px solid var(--mustard); padding: 6px 8px; margin: 6px 0; }
+
+/* ---------- ボタン・入力 ---------- */
+button {
+    font: inherit;
+    font-size: 13px;
+    padding: 4px 12px;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+}
+button:active { background: var(--mustard-light); }
+select, input[type="text"], input[type="password"], input[type="number"] {
+    font: inherit;
+    font-size: 13px;
+    padding: 3px 4px;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+input[type="checkbox"] { accent-color: var(--ink); }
+
+/* ---------- 見出し・表 ---------- */
+h3 { font-size: 15px; font-weight: 800; margin: 18px 0 8px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+dt { color: var(--gray); }
+dd { margin: 0; font-weight: bold; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+th { background: #f0ece1; }
+tr.selected { background: var(--mustard-light); } /* コンボ中の家電 */
+.power-on { color: var(--green); font-weight: bold; }
+.note { color: var(--gray); font-size: 12px; }
+
+/* ---------- 映像 ---------- */
+#video { display: block; width: 100%; background: #000; aspect-ratio: 16 / 9; }
 /* 映像の上に重ねる(video-boxを基準に、SVGを上に置く) */
 #video-box { position: relative; }
-.overlay-switches { display: flex; gap: 16px; margin-bottom: 4px; }
+.overlay-switches { display: flex; gap: 16px; margin: 4px 0 0; font-size: 12px; color: var(--gray); }
 /* 映像の大きさ(大・中・小) */
 #video-box.size-medium { width: 60%; }
 #video-box.size-small { width: 35%; }
 /* 課題研究タブでは、映像を画面の上に貼り付ける(下にスクロールしても映像が見える) */
 body.tab-research #video-box { position: sticky; top: 0; z-index: 10; }
 /* 映像の左上に重ねるお題 */
-#video-experiment { position: absolute; left: 4px; top: 4px; max-width: 90%; background: rgba(0, 0, 0, 0.55); color: #fff; border-radius: 6px; padding: 2px 8px; pointer-events: none; }
+#video-experiment { position: absolute; left: 4px; top: 4px; max-width: 90%; background: rgba(0, 0, 0, 0.55); color: #fff; border-radius: 4px; padding: 2px 8px; pointer-events: none; }
 #video-experiment-picture { font-size: 32px; vertical-align: middle; }
 #video-experiment-text { font-size: 14px; font-weight: bold; vertical-align: middle; margin-left: 4px; }
 #video-direction-map { position: absolute; right: 8px; bottom: 8px; width: 28%; height: auto; opacity: 0.5; pointer-events: none; }
 
 /* 指差しの方向の図 */
-.wedge { fill: #eee; stroke: #bbb; stroke-width: 1; }
-.wedge.active { fill: #4a7; }
-.wedge-label { font-size: 12px; text-anchor: middle; dominant-baseline: middle; fill: #333; }
-.angle-line { stroke: #c33; stroke-width: 3; stroke-linecap: round; }
+.wedge { fill: #fff; stroke: var(--line); stroke-width: 1; }
+.wedge.active { fill: var(--mustard); }
+.wedge-label { font-size: 12px; text-anchor: middle; dominant-baseline: middle; fill: var(--ink); }
+.angle-line { stroke: var(--red); stroke-width: 3; stroke-linecap: round; }
 
-/* 操作の記録 */
-#action-log { padding-left: 20px; font-family: monospace; }
-#action-log .success { color: #2a7; }
-#action-log .failure { color: #c33; }
-#action-log .not-sent { color: #888; } /* 録画映像なので送らなかった */
-#movie-state.playing { background: #fff3cd; padding: 4px 8px; font-weight: bold; } /* 録画映像を流している */
-
-/* 家電タブの表 */
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: left; }
-th { background: #eee; }
-tr.selected { background: #dfd; } /* コンボ中の家電 */
-.power-on { color: #2a7; font-weight: bold; }
-.note { color: #888; font-size: 12px; }
-
-/* 課題研究 */
-.experiment-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.experiment-controls input[type="number"] { width: 4em; }
-#experiment-box { background: #f4f8f4; border: 2px solid #4a7; border-radius: 8px; padding: 8px; text-align: center; margin: 8px 0; }
-#experiment-item { font-weight: bold; color: #4a7; margin: 4px 0; }
-#experiment-picture { font-size: 72px; line-height: 1; margin: 4px 0; }
-#experiment-picture:empty { display: none; }
-#experiment-target { font-size: 28px; font-weight: bold; margin: 8px 0; }
-#experiment-message { font-size: 18px; }
-#experiment-last { color: #555; }
-
-/* 設定 */
-#settings-form label { display: block; margin: 6px 0; }
-#settings-form input[type="text"], #settings-form input[type="password"], #settings-form select { width: 100%; box-sizing: border-box; }
-fieldset { margin: 8px 0; }
-button { padding: 6px 12px; }
-#restart-box { background: #fff3cd; padding: 8px; }
-
-/* ログ */
-#log { background: #111; color: #ddd; padding: 8px; font-size: 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; }
-#log-files li { margin: 4px 0; }
-
-/* タブ */
-.tabs { display: flex; margin-top: 12px; border-bottom: 2px solid #4a7; }
-.tabs button { flex: 1; border: 1px solid #ccc; border-bottom: none; background: #eee; border-radius: 6px 6px 0 0; }
-.tabs button.active { background: #4a7; color: #fff; border-color: #4a7; font-weight: bold; }
-.tab-page { padding: 12px 0; }
+/* ---------- タブ(文字を並べて、選んでいるものにからし色の下線) ---------- */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 14px; border-bottom: 1px solid var(--line); }
+.tabs button { border: none; background: none; border-radius: 0; padding: 6px 0; border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--gray); }
+.tabs button.active { color: var(--ink); font-weight: 800; border-bottom-color: var(--mustard); }
+.tab-page { padding: 4px 0 12px; }
 [hidden] { display: none !important; } /* CSSのdisplay指定より hidden を優先する */
 
-/* 再起動・停止 */
-.controls { display: flex; gap: 8px; margin-bottom: 8px; }
-#stop-button { background: #c33; color: #fff; border: none; border-radius: 4px; }
+/* ---------- 状態タブ ---------- */
+#action-log { padding-left: 20px; font-family: monospace; }
+#action-log .success { color: var(--green); }
+#action-log .failure { color: var(--red); }
+#action-log .not-sent { color: var(--gray); } /* 録画映像なので送らなかった */
+
+/* ---------- カメラタブ ---------- */
+.form-grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+.form-grid label { color: var(--gray); }
+.check-list { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; font-size: 13px; }
+.movie-row { display: flex; gap: 6px; margin: 6px 0; }
+.movie-row select { flex: 1; min-width: 0; }
+#movie-state { font-size: 12px; color: var(--gray); margin: 4px 0; }
+#movie-state.playing { background: var(--mustard-light); color: var(--ink); padding: 4px 8px; font-weight: bold; } /* 録画映像を流している */
+.fold { margin-top: 18px; }
+.fold > summary { font-size: 15px; font-weight: 800; cursor: pointer; margin-bottom: 8px; }
+
+/* 設定(カメラの接続先・家・効果音) */
+#settings-form label { display: block; margin: 6px 0; }
+#settings-form .form-grid label, #settings-form .check-list label { display: inline; margin: 0; }
+#settings-form input[type="text"], #settings-form input[type="password"], #camera-settings select, #other-settings select { width: 100%; box-sizing: border-box; }
+fieldset { margin: 8px 0; border: 1px solid var(--line); }
+
+/* ---------- 課題研究 ---------- */
+.experiment-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.experiment-controls input[type="number"] { width: 4em; }
+#experiment-box { background: #fff; border: 2px solid var(--mustard); border-radius: 6px; padding: 8px; text-align: center; margin: 8px 0; }
+#experiment-item { font-weight: bold; margin: 4px 0; }
+#experiment-picture { font-size: 72px; line-height: 1; margin: 4px 0; }
+#experiment-picture:empty { display: none; }
+#experiment-target { font-size: 28px; font-weight: 800; margin: 8px 0; }
+#experiment-message { font-size: 18px; }
+#experiment-last { color: var(--gray); }
 
 /* 録画・状態の記録 */
 .recorder-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; }
-#record-start { color: #c33; }
+#record-start { color: var(--red); }
 
 /* 指示書 */
-.guide-group { border: 1px solid #ccc; border-radius: 6px; padding: 4px 8px; margin: 8px 0; }
+.guide-group { border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; margin: 8px 0; background: #fff; }
 .guide-group > summary { font-weight: bold; padding: 4px 0; }
 .guide-item { display: flex; gap: 6px; align-items: flex-start; border-top: 1px solid #eee; padding: 4px 0; }
 .guide-item input[type="checkbox"] { margin-top: 4px; }
 .guide-item details { flex: 1; }
-.guide-how { color: #888; font-size: 12px; margin-left: 6px; }
+.guide-how { color: var(--gray); font-size: 12px; margin-left: 6px; }
 .guide-item ol { margin: 4px 0; padding-left: 20px; font-size: 14px; }
-.guide-warning { color: #c33; }
-.guide-report { background: #f4f8f4; padding: 4px 6px; font-size: 14px; margin: 4px 0; }
+.guide-warning { color: var(--red); }
+.guide-report { background: var(--mustard-light); padding: 4px 6px; font-size: 14px; margin: 4px 0; }
 .guide-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+
+/* ---------- ログ ---------- */
+#log { background: #1e1e1e; color: #ddd; padding: 8px; font-size: 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; }
+#log-files li { margin: 4px 0; }
+
+/* ---------- 一番下 ---------- */
+.bottom { margin-top: 24px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 11px; color: var(--gray); }
+.bottom a { margin-left: 8px; color: var(--ink); }
