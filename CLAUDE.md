@@ -29,6 +29,7 @@
 
 - `Utils/configLoader.load_setting_config()` が2つを読み、**今までと同じ形の1つの辞書**にまとめて返す（Manager 側は `settings["camera"]["sources"]` などのまま）。まとめ方は1項目ずつ明示的に書いている
 - ポートはユーザー設定に入れない（触ると怖いので）
+- setup_config の `pointing`（指差しの角度方式）と `preview.draw_pointing`・`preview.window` は 2026-12-15 に追加。**Jetson の setup_config にも手で書き足す**（見本は ex_setup_config）
 - `flip`：`none` / `horizontal`（左右）/ `vertical`（上下）/ `both`。全カメラ共通。反転は `cameraManager.read_frame` の1か所だけでかける
 
 ## Web（HTTP）でのプレビューと状態表示
@@ -48,7 +49,66 @@ main.py
 - main.py はループの**最初**で `web.publish_status(status)` を呼ぶ（ループ内に `continue` が多く、最後に置くと飛ばされるため）。ループ内ではローカルの `status` 辞書を書き換えるだけ
 - 設定：`setup_config.json` の `"web": {"host": "0.0.0.0", "port": 8080}`、`"preview": {"width": 960, "stream_fps": 10, "jpeg_quality": 70}`
 - 送る映像は `cased_frame`（Cascade 後、モデルが見ている映像）
-- カメラがないと毎ループ `continue` するため FPS が異常に大きく出る（正常）
+- カメラがないときは、ループの最初で 0.1 秒待つので FPS は約10になる（正常。2026-12-15 までは待たずに数千 fps と出ていた）
+
+## 指差しの角度方式（ブランチ `feature/pointing-preview`、2026-12-15）
+Codex 版（`codex/gesture-preview`）の指差しを、本人の書き方で書き直して移植した。web（3d78f5b）から分岐。**まだコミットしていない**（コミット・push は本人）。
+- タグ `v0.5.0-exp1` → 3d78f5b（12/14 の実験の版、8方向方式）。ローカルだけ、まだ push していない
+- 角度方式：画面上に家電ごとの「中心の点」を置き、人差し指（5番→8番）の向きと「根元→家電の中心」の向きの角度（内積）が一番小さい家電を選ぶ。20度を超えたら選ばない
+- 8方向方式（今まで）と設定で切り替え：
+
+| `pointing.enabled` | `pointing.method` | 動き |
+|---|---|---|
+| false | eight_directions | 今までと同じ（初めはこれ） |
+| true | eight_directions | 8方向で選ぶ。角度も計算して線を出す（見比べ用） |
+| true | angle | 角度で選ぶ |
+| false | angle | 起動時にエラー |
+
+```
+main.py
+ ├→ pointingManager   update(hand_landmarks, frame_shape, allow_selection) → {"action", "appliance"}
+ │    ├→ Recognizers/devicePointing.py  load_centers(csv) / compare_direction()：角度を出す（math だけ、numpy なし）
+ │    └→ Recognizers/pointingTrial.py   gestureStabilizer と同じ形。0.5秒指し続けたら確定、0.15秒の途切れは許す
+ │                                       確定後はパー・グー・ピースまで次を受け付けない（WAIT_RELEASE）
+ ├→ appliancesManager get_appliance(device) を追加
+ └→ previewManager    make_jpeg(frame, pointing_view) / set_frame / show_window / close_window
+      └→ Feedback/pointingPreview.py    描くだけ（Manager は呼ばない）
+```
+- 家電の中心：`Data/homeAppliances/pointCenters.csv`（`device, x_normalized, y_normalized`、0〜1 の割合、画面の外は -1〜2）。appliancesMap にない家電があると起動時にエラー
+- LIGHT を角度方式で確定 → コンボに行かずに `all_lights_power_off`（main の `run_pointing_action()`）。操作の記録・実験ロガー（combo_started / combo_finished）にも残す。角度方式のときは、コンボ実験のお題から LIGHT を外す
+- コンボ中・実験中（ジェスチャー・指差し）・`wait_point_release` 中は、角度の計算だけして確定しない
+- 実験の「指差し」は今も8方向で判定している（角度方式で判定するかは未定）
+- 線のプレビュー：
+  - スマホの JPEG：縮めた映像に線＋左下に状態の1行（左上は画面外の家電のラベル・課題研究のお題と重なるので使わない）
+  - PC の窓（`preview.window.enabled`、初めは false。15fps に抑える）：映像の上に線＋**左下に文字だけ**（本人の希望でシンプルに。右のパネルはやめた）。q / Esc で止まる（表示はしない。止めるのは web のボタン）
+  - 文字は英語だけ（cv2.putText は日本語が書けない）。縁取りは同じ太さの黒を上下左右に1px ずらして書く（太い文字だと右にはみ出る）
+  - 画面がない Jetson（SSH だけ）で窓を true にすると起動時にエラー
+- 家電の中心を登録するツール `pointing_preview.py`（main.py を止めて `.venv/bin/python pointing_preview.py`）：`[ ]` で家電、クリックで中心、`x` で消す、`s` で保存（.tmp に書いて入れ替え）。映像の周りに余白（画面外の LIGHT・AIRCON をクリックするため）。家電には送らない
+- 終了処理（Ctrl+C で終われなかった件）：原因は EchonetLite の受信スレッドが `while True`（daemon でもない）で残っていたこと
+  - `EchonetLite.close()`（`stop_event` で受信ループを抜ける＋ソケットを閉じる＋daemon=True）、`echonetManager.close()`、`modelManager.close()`（mediapipe の high/low にも close）、`feedbackManager.close()`
+  - main の `close_managers()`：録画 → 窓 → 状態の記録 → web → カメラ → モデル → ECHONET → 効果音 の順に、1つずつ try で止める。初期化に失敗したとき・カメラが開けないときも呼ぶ
+  - Ctrl+C は `except KeyboardInterrupt` で「Ctrl+Cで停止します」と出すだけ（Traceback を出さない）
+- 確かめたこと：仮の手・仮のカメラで、ブラインドの選択→コンボ、LIGHT の消灯（1回だけ）、Ctrl+C で約1秒で終了、窓の表示、ツールのクリックと保存。Python 3.8 の文法は全ファイル OK
+- まだ：本物のカメラでの角度方式、ツールでの本番の登録、Jetson で窓を出したときの FPS
+
+## 録画映像を web から流す（ブランチ `feature/pointing-preview`、2026-12-15）
+模擬家屋で撮った動画を、カメラの代わりに流して認識させる。web の「カメラ」タブの上の「録画映像」から操作（再起動いらない）。
+- 動画のフォルダ：`user_config` の `"movie": {"folder": "~/Desktop/KAIT_camera"}`（git に入れない。Jetson は別の場所を書ける）。一覧は `configLoader.list_movies()`（.mp4 / .mov / .avi / .m4v）
+  - web から来た名前は `configLoader.get_movie_path()` で**一覧にあるものだけ**開く（`../` などで好きなファイルを開けないように）
+- 流れ：スマホ → `POST /api/movie {"action": start/stop/pause/resume/restart/loop/send/refresh}` → webServer の `get_movie_change()` で確かめる → main の `handle_movie_change()` → cameraManager
+- cameraManager：`open_movie(path, name)` / `close_movie()` / `is_movie()` / `restart_movie()` / `set_movie_paused()` / `set_movie_loop()` / `get_movie_info()`
+  - 流している間は `read_frame("front")` が動画のフレームを返す（カメラは開いたまま読まないだけ）。反転もかかる
+  - **速さを本物に合わせる**：「動き始めてからの秒 × fps」で今の枚数を決める。進みすぎ → 次の絵の時間まで待つ（本物のカメラと同じ）、遅れ → grab() で飛ばす（1回10枚まで。それ以上は時間の方をずらす＝少しスロー）
+  - 一時停止中・最後まで来たとき（くり返さない）は 1/fps 待って同じ絵を返す（待たないとループが空回りする）
+- **家電に送るか**：web の「家電に送る」（初めはオフ、オンにするとき確認）。main の `send_action()` がコンボ成功・LIGHT の消灯の手前で判断。送らないときは `None` を返し、操作の記録は「送っていない」（success が null）、実験ロガーの send_success も空
+- 表示：状態タブの「入力」、カメラタブの「流しています：…」、PC の窓の `MOVIE 3.9/28.6s`（名前は日本語が多く cv2 で書けないので出さない）、操作の記録の `NOT SENT`
+- 状態の記録の CSV に `input` の列（`camera` か `movie:動画の名前`）を追加
+- 確かめたこと（2026-12-15、Mac）：`照明　指差し.mp4` を web から流す → 照明を指差してコンボ開始 → `all_lights_toggle_power` は「録画映像なので家電には送りません」。一時停止・再開・カメラに戻す・悪い名前（`../../.ssh/id_rsa`）は開かない。30fps の動画が約30fps で流れる
+- 気をつけること：
+  - KAIT_camera の動画は 4K（3840×2160）・300MB 近いものもある。Jetson では読むのが重い可能性（未確認）
+  - HGHC の録画（`Data/recordings/`）には手の点が薄く描いてあるので、流すと認識が少し変わるかも
+  - 2026-12-15：カメラが1台も開けなくても main は止まらない（警告だけ出して、web から録画映像を流せる）。カメラも映像もないときは 0.1 秒待つ（空回り・ログの出しすぎを防ぐ）。Mac でカメラなしの起動 → 映像 → カメラに戻す → web で停止 を確認
+  - 実験の結果 CSV（gesture / pointing / combo）には、まだ入力の列がない（状態の記録にはある）
 
 ## 進み具合（ブランチ `web`）
 - [x] Codex の変更を外して ed0c691 に戻す（`restore`、main にマージ済み）
@@ -105,13 +165,17 @@ main.py
 - Jetson で決める：
   - ~~PipeTRT に渡す画像の RGB→BGR 変換~~ → BGR を受け取ると分かったので highmodel.py で戻した（2026-12-14）
   - ~~TensorRT 8.5 と NumPy 1.24 の `np.bool` 対策~~ → Jetson の numpy は 1.17.4 なので不要（2026-12-14 確認）
+- 戻した（2026-12-15、ブランチ `feature/pointing-preview`、上の「指差しの角度方式」）：
+  - ポインティングモード（角度方式）、線のプレビュー、中心の登録ツール、EchonetLite の `close()`、modelManager の `close()`
+- 移植しないと決めたもの（2026-12-15）：人の位置・畳の判定、動画検証モード（`--video` など。録画映像は web から流す形で別に作った）、Core/application.py、tests/、`timestamp` 引数
 - これから決める：
-  - EchonetLite の `close()`（受信スレッドを止める終了処理）
-  - ポインティングモード（指差し先で家電を選ぶ）、畳の位置で家電を切り替える仕組み、録画映像のループ再生、experiments/
+  - ~~録画映像のループ再生~~ → web から選んで流す形で作った（2026-12-15、上の「録画映像を web から流す」）
+  - experiments/
 
 ## 気づいている既存の問題（未対応）
 - cv2 と pygame がそれぞれ SDL2 を持っていて、起動時に `Class SDL... is implemented in both` の警告が大量に出る（今のところ害はない）
 - cameraManager の webcam（OS で開き方を切り替え）は、実物のカメラではまだ試していない
+- Mac で起動すると `powermetrics error: sudo: a password is required` が出る（systemManager。前からある）
 - setup_config の `network`・`system`・`data`・`max_active_cameras`・`memory_percent`・`motion.timeout_seconds`・`home_appliances.files.actions/combos` はどこからも読まれていない（将来用として残している）
 
 ## 未確定

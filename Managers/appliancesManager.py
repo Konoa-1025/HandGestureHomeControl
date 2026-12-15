@@ -48,6 +48,15 @@ def get_appliances():
     return appliance_list
 
 
+def get_appliance(device):
+    #?家電の名前("LIGHT"など)から、家電の辞書を返す（なければNone）
+    for appliance in appliances:
+        if appliance["device"] == device:
+            return appliance
+
+    return None
+
+
 def select_appliance_abstract(direction):
     for appliance in appliances:
         if appliance["abstract"] == direction:

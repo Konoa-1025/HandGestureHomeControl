@@ -133,3 +133,20 @@ def run(frame):
             "is_hand": False,
             "hands": []
         }
+
+def close():
+    #?終わるときに呼ぶ。mediapipeのモデルを閉じる（pipetrt/highmodel.py の close() と同じ形）
+    global hands_model
+    global initialized
+
+    if hands_model is not None:
+        try:
+            hands_model.close()
+
+        except Exception as error:
+            p.warning(
+                f"MediaPipe highModel の終了処理中にエラー: {error}"
+            )
+
+    hands_model = None
+    initialized = False

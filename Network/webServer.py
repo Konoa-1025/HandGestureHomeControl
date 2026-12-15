@@ -24,6 +24,33 @@ FILES = {
 }
 
 
+#?録画映像のボタン(/api/movie の action)
+MOVIE_ACTIONS = ["start", "stop", "pause", "resume", "restart", "loop", "send", "refresh"]
+
+
+def get_movie_change(data):
+    #?/api/movie の中身を確かめて、mainに渡す形にする。おかしいときはNone
+    #?start：name(動画の名前)が必要 / loop・send：value(True/False)が必要
+    action = data.get("action")
+    if action not in MOVIE_ACTIONS:
+        return None
+
+    change = {"type": "movie", "action": action}
+
+    if action == "start":
+        name = data.get("name")
+        if not isinstance(name, str) or len(name) == 0 or len(name) > 200:
+            return None
+        change["name"] = name #!本当に一覧にある名前かは、mainがconfigLoaderで確かめる
+
+    if action == "loop" or action == "send":
+        if not isinstance(data.get("value"), bool):
+            return None
+        change["value"] = data["value"]
+
+    return change
+
+
 def get_item(data):
     #?指示書の項目番号(例："4.6.2")を取り出す。ないとき・おかしいときはNone
     item = data.get("item")
@@ -109,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
             change = {"type": "status_log_start", "item": get_item(data)}
         elif path == "/api/status_log/stop":
             change = {"type": "status_log_stop"}
+        elif path == "/api/movie" and get_movie_change(data) is not None:
+            change = get_movie_change(data)
         elif path == "/api/check" and isinstance(data.get("id"), str) and len(data["id"]) <= 20 \
                 and isinstance(data.get("done"), bool):
             change = {"type": "check", "id": data["id"], "done": data["done"]}

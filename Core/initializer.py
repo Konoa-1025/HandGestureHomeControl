@@ -17,6 +17,7 @@ import Managers.recordManager as record
 import Managers.modelManager as model
 import Managers.feedbackManager as feedback
 import Managers.appliancesManager as appliances
+import Managers.pointingManager as pointing
 import Managers.previewManager as preview
 import Managers.webManager as web
 
@@ -73,6 +74,11 @@ def Managers_initialize(config):
 
     if not appliances.Initialization(config):
         p.error("appliancesManagerの初期化に失敗しました")
+        return False
+
+    #!pointingManagerは家電の名前を確かめるので、appliancesManagerの後に置く
+    if not pointing.Initialization(config):
+        p.error("pointingManagerの初期化に失敗しました")
         return False
 
     if not preview.Initialization(config):

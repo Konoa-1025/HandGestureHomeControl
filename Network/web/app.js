@@ -36,6 +36,7 @@ async function updateStatus() {
         show("angle", status.angle === null || status.angle === undefined ? null : status.angle + " 度");
         show("direction", status.direction);
         show("flip", status.flip);
+        updateMovie(status.movie);
         updateDirectionMap("direction-map", status.direction, status.angle);
         updateDirectionMap("video-direction-map", status.direction, status.angle);
         updateCombo(status.combo);
@@ -173,9 +174,17 @@ function updateActionLog(actions) {
 
     for (const record of actions) {
         const item = document.createElement("li");
-        const result = record.success ? "成功" : "失敗";
+        // success：true(成功) / false(失敗) / null(録画映像なので送らなかった)
+        let result = "失敗";
+        item.className = "failure";
+        if (record.success === null) {
+            result = "送っていない";
+            item.className = "not-sent";
+        } else if (record.success) {
+            result = "成功";
+            item.className = "success";
+        }
         item.textContent = `${record.time}  ${record.appliance}  ${record.action}  ${result}`;
-        item.className = record.success ? "success" : "failure";
         list.appendChild(item);
     }
 }
@@ -752,6 +761,9 @@ async function loadSettings() {
     cameraArea.textContent = "";
     otherArea.textContent = "";
 
+    // ---- 録画映像の一覧 ----
+    showMovieList(options.movies);
+
     // ---- 家・効果音タブ ----
     addRow(otherArea, "ECHONETの家", makeSelect("device_map_csv", options.echonet, config.echonet.device_map_csv));
     addRow(otherArea, "効果音", makeSelect("sound", options.sound, config.sound.type));
@@ -833,6 +845,89 @@ document.getElementById("settings-form").addEventListener("submit", async (event
     message.textContent = "保存しました。再起動しています…";
     // 再起動ボタンと同じく、少し待ってから開き直す
     setTimeout(() => location.reload(), 5000);
+});
+
+// ---------- 録画映像 ----------
+// 一覧は設定と一緒に読む(GET /api/settings の options.movies)。状態は /api/status の movie
+
+function showMovieList(movies) {
+    const select = document.getElementById("movie-select");
+    const chosen = select.value; // 読み直しても、選んでいたものを残す
+    select.textContent = "";
+
+    if (movies === undefined || movies.length === 0) {
+        const item = document.createElement("option");
+        item.value = "";
+        item.textContent = "動画がありません（user_config の movie.folder を確認）";
+        select.appendChild(item);
+        return;
+    }
+
+    for (const name of movies) {
+        const item = document.createElement("option");
+        item.value = name;
+        item.textContent = name;
+        select.appendChild(item);
+    }
+    if (movies.includes(chosen)) {
+        select.value = chosen;
+    }
+}
+
+let moviePaused = false; // 一時停止ボタンで、止めるか再開するかを決める
+
+function updateMovie(movie) {
+    const state = document.getElementById("movie-state");
+    if (movie === undefined || !movie.active) {
+        show("input", "カメラ");
+        state.textContent = "カメラの映像を使っています";
+        state.className = "";
+        moviePaused = false;
+        return;
+    }
+
+    let text = `${movie.name}  ${movie.seconds} / ${movie.length} 秒`;
+    if (movie.paused) text += "（一時停止）";
+    if (movie.ended) text += "（最後まで来ました）";
+    text += movie.send ? "  家電に送る" : "  家電には送らない";
+
+    show("input", "録画映像：" + text);
+    state.textContent = "流しています：" + text;
+    state.className = "playing";
+    moviePaused = movie.paused;
+
+    // チェックは本体の値に合わせる(ほかのスマホで変えたときも分かるように)
+    document.getElementById("movie-loop").checked = movie.loop;
+    document.getElementById("movie-send").checked = movie.send;
+}
+
+document.getElementById("movie-start").addEventListener("click", async () => {
+    const name = document.getElementById("movie-select").value;
+    if (name === "") return;
+    await postJson("/api/movie", { action: "start", name: name });
+});
+document.getElementById("movie-stop").addEventListener("click", async () => {
+    await postJson("/api/movie", { action: "stop" });
+});
+document.getElementById("movie-pause").addEventListener("click", async () => {
+    await postJson("/api/movie", { action: moviePaused ? "resume" : "pause" });
+});
+document.getElementById("movie-restart").addEventListener("click", async () => {
+    await postJson("/api/movie", { action: "restart" });
+});
+document.getElementById("movie-refresh").addEventListener("click", async () => {
+    await postJson("/api/movie", { action: "refresh" });
+    setTimeout(loadSettings, 1000); // mainが一覧を作り直すのを少し待ってから読み直す
+});
+document.getElementById("movie-loop").addEventListener("change", async (event) => {
+    await postJson("/api/movie", { action: "loop", value: event.target.checked });
+});
+document.getElementById("movie-send").addEventListener("change", async (event) => {
+    if (event.target.checked && !confirm("録画映像でも、本物の家電に命令を送りますか？")) {
+        event.target.checked = false;
+        return;
+    }
+    await postJson("/api/movie", { action: "send", value: event.target.checked });
 });
 
 // ---------- タブ ----------

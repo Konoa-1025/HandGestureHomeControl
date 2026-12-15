@@ -70,6 +70,7 @@
             <dt>角度</dt>        <dd id="angle">-</dd>
             <dt>方向</dt>        <dd id="direction">-</dd>
             <dt>反転</dt>        <dd id="flip">-</dd>
+            <dt>入力</dt>        <dd id="input">-</dd>
         </dl>
 
         <!-- 指差しの方向：8つの扇は app.js で作る。確定した方向の扇に色がつき、赤い線がいまの角度 -->
@@ -166,6 +167,23 @@
     <!-- カメラと家・効果音は1つのフォーム。どちらのタブの「保存して再起動」でも全部まとめて送る -->
     <form id="settings-form">
         <section class="tab-page" id="tab-camera" hidden>
+            <!-- 録画映像：カメラの代わりに、録画した動画を流す(すぐ切り替わる。再起動はいらない) -->
+            <!-- ボタンは type="button"(押しても「保存して再起動」にならないように) -->
+            <h3>録画映像</h3>
+            <p class="note">user_config の movie.folder の中の動画。流している間は、カメラの代わりにこの映像で認識します</p>
+            <label>動画 <select id="movie-select"></select></label>
+            <div class="recorder-row">
+                <button id="movie-start" type="button">▶ この映像を流す</button>
+                <button id="movie-stop" type="button">カメラに戻す</button>
+                <button id="movie-pause" type="button">一時停止 / 再開</button>
+                <button id="movie-restart" type="button">最初から</button>
+                <button id="movie-refresh" type="button">一覧を更新</button>
+            </div>
+            <label><input type="checkbox" id="movie-loop" checked> くり返す（最後まで来たら最初に戻る）</label>
+            <label><input type="checkbox" id="movie-send"> 家電に送る（オフのときは、操作の記録に「送っていない」と残すだけ）</label>
+            <p id="movie-state">-</p>
+
+            <h3>カメラの設定</h3>
             <div id="camera-settings">読み込み中…</div>
             <button type="submit">保存して再起動</button>
         </section>

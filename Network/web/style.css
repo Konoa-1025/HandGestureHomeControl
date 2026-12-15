@@ -30,6 +30,8 @@ body.tab-research #video-box { position: sticky; top: 0; z-index: 10; }
 #action-log { padding-left: 20px; font-family: monospace; }
 #action-log .success { color: #2a7; }
 #action-log .failure { color: #c33; }
+#action-log .not-sent { color: #888; } /* 録画映像なので送らなかった */
+#movie-state.playing { background: #fff3cd; padding: 4px 8px; font-weight: bold; } /* 録画映像を流している */
 
 /* 家電タブの表 */
 table { width: 100%; border-collapse: collapse; font-size: 14px; }

@@ -15,6 +15,7 @@ _ECHONET_DIR = _BASE_DIR / "Data" / "echonet"
 
 FLIP_TYPES = ["none", "horizontal", "vertical", "both"]
 SOUND_TYPES = ["magic", "normal", "silent"] #!Feedback/sound.py の supported_sound_types と合わせる
+MOVIE_SUFFIXES = [".mp4", ".mov", ".avi", ".m4v"] #?録画映像として一覧に出すファイル
 
 
 def read_json(path):
@@ -69,6 +70,41 @@ def hide_passwords(user_config):
     return safe_config
 
 
+#?---------- 録画映像(webから選んで流す) ----------
+
+def get_movie_folder(user_config):
+    #?user_config の movie.folder(なければNone)。~ はホームのフォルダにする
+    if "movie" not in user_config:
+        return None
+    folder = user_config["movie"].get("folder")
+    if not folder:
+        return None
+    return Path(folder).expanduser()
+
+
+def list_movies(user_config):
+    #?録画映像のフォルダの中の動画の名前の一覧(名前の順)
+    folder = get_movie_folder(user_config)
+    if folder is None or not folder.is_dir():
+        return []
+
+    names = []
+    for path in folder.iterdir():
+        if path.is_file() and path.suffix.lower() in MOVIE_SUFFIXES:
+            names.append(path.name)
+    names.sort()
+    return names
+
+
+def get_movie_path(name):
+    #?webから来た名前を、動画のファイルの場所にする。一覧にない名前ならNone
+    #!一覧にあるものだけ開く(webから "../" などで好きな場所のファイルを開けないように)
+    user_config = load_user_config()
+    if name not in list_movies(user_config):
+        return None
+    return str(get_movie_folder(user_config) / name)
+
+
 def make_settings_view(user_config):
     #?webの設定画面に渡すもの：今の設定（パスワードなし）と選択肢
     return {
@@ -77,6 +113,7 @@ def make_settings_view(user_config):
             "flip": FLIP_TYPES,
             "sound": SOUND_TYPES,
             "echonet": list_echonet_maps(),
+            "movies": list_movies(user_config), #?録画映像の一覧
         },
     }
 

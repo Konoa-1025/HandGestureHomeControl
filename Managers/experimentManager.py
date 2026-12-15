@@ -58,7 +58,7 @@ csv_path = None
 
 #?状態の記録(4.12：FPS・CPU・メモリを1秒ごとにCSVへ)
 STATUS_COLUMNS = ["time", "elapsed_seconds", "loops_per_second", "fps", "cpu", "memory",
-                  "cascade_mode", "hand", "gesture", "recording", "backend", "platform"]
+                  "cascade_mode", "hand", "gesture", "recording", "backend", "platform", "input"]
 status_log_path = None      #?記録中のファイル(記録していなければNone)
 status_log_started_at = None
 status_log_last_written = None #?最後に1行書いた時刻
@@ -393,6 +393,13 @@ def stop_status_log():
     status_log_path = None
 
 
+def make_input_text(status):
+    #?状態の記録の「input」の列："camera" か "movie:動画の名前"
+    if status["movie"]["active"]:
+        return "movie:" + str(status["movie"]["name"])
+    return "camera"
+
+
 def status_log_process(status, recording):
     #?mainから毎ループ呼ばれる。1秒たつごとに1行書く
     #?loops_per_second：1秒の間にループが何回まわったか(fpsは1回分なのでばらつく。こちらは1秒の平均)
@@ -420,6 +427,7 @@ def status_log_process(status, recording):
         "recording": recording, #!録画中はCPUを使うので、FPSの結果に入れないようにするため
         "backend": backend,
         "platform": platform.system() + " " + platform.machine(), #?例：Linux aarch64(Jetson)、Darwin arm64(Mac)
+        "input": make_input_text(status), #?カメラか録画映像か(どの映像で測ったか、レポートで分かるように)
     }
 
     try:

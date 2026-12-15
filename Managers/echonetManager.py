@@ -668,3 +668,15 @@ def get_device_states():
         })
 
     return states
+
+def close():
+    #?終わるときに呼ぶ。ECHONETの受信スレッドを止めて、ソケットを閉じる
+    #!これを呼ばないと、受信スレッドが残ってプログラムが終われないことがある
+    global el
+
+    if el is None:
+        return
+
+    el.close()
+    el = None
+    p.info("echonetManagerを終了しました")

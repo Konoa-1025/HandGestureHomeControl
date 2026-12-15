@@ -50,5 +50,8 @@
     },
     "sound": {
         "type": "silent"
+    },
+    "movie": {
+        "folder": "~/Desktop/KAIT_camera"
     }
 }

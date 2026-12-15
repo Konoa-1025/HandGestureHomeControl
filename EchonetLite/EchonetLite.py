@@ -195,15 +195,23 @@ class EchonetLite():
         # 受信設定
         self.rsock.bind(('', self.ECHONETport))
         self.rsock.settimeout(1)
+        #?「止めて」の合図。close() で set() されたら、受信ループを抜ける
+        self.stop_event = threading.Event()
         def recv():
-            while True:
+            while not self.stop_event.is_set():
                 try:
                     data, ip = self.rsock.recvfrom(EchonetLite.BUFFER_SIZE)
                     # bytesを16進数文字列に変換する
                     self.returner(ip[0], list(data))
                 except socket.timeout:
-                    continue
-        self.thread = threading.Thread(target=recv, args=())
+                    continue #?1秒ごとに合図を確かめるため、タイムアウトしたらループの最初に戻る
+                except OSError:
+                    #!close() でソケットを閉じると、recvfrom がエラーになる。止めるときなら抜ける
+                    if self.stop_event.is_set():
+                        break
+                    raise
+        #!daemon=True：本体が終わったら、このスレッドも一緒に終わる（close() を呼び忘れても止まる）
+        self.thread = threading.Thread(target=recv, args=(), daemon=True)
         self.thread.start() #  受信スレッド開始
         # インスタンスリスト通知 D5
         seoj = self.EOJ_NodeProfile
@@ -213,6 +221,18 @@ class EchonetLite():
         if self.devices['0ef001'][0xd5] != None:
             self.sendMultiOPC1(seoj, deoj, self.INF, 0xd5, self.devices['0ef001'][0xd5]) # オブジェクトリスト通知
         print("# EchonetLite.begin() end.") if self.debug else '' # debug
+
+
+    def close(self):
+        #?受信スレッドを止めて、ソケットを閉じる（Norifumi Konndo 追加）
+        #!begin() を呼ぶ前だと stop_event と thread がないので、確かめてから使う
+        if hasattr(self, "stop_event"):
+            self.stop_event.set() #?「止めて」の合図
+
+        self.rsock.close() #?受信用のソケット（送信用は送るたびに作って閉じているので不要）
+
+        if hasattr(self, "thread"):
+            self.thread.join(timeout=1.5) #?スレッドが終わるのを少し待つ（recvfromのタイムアウトが1秒なので）
 
 
     def update(self, obj:list[int]|str, epc:int, edt:list[int]):

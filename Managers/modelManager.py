@@ -226,3 +226,16 @@ def model_process(
         "is_hand": False,
         "hands": []
     }
+
+def close():
+    #?終わるときに呼ぶ。使っているbackendのモデルを閉じる
+    if backend == "mediapipe":
+        mediapipeHighModel.close()
+        mediapipeLowModel.close()
+
+    elif backend == "pipetrt":
+        #!pipetrtHighModel は Initialization() の中で import している（global）。初期化前だとないので確かめる
+        if "pipetrtHighModel" in globals():
+            pipetrtHighModel.close()
+
+    p.info("modelManagerを終了しました")
