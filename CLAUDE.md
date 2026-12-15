@@ -180,6 +180,14 @@ main.py
   - 結果：手なし 42ms（24fps）→ **21ms（約47fps）**、手あり 45ms（22fps）→ **30ms（約33fps）**。残りのカメラ 12〜15ms はほぼ次のフレーム待ち
   - BGR 修正後の精度：mediapipe よりは悪いが「まぁまぁ」（本人の感想、2026-12-14）
   - PipeTRT v0.1.2 は手を1つだけ検出、右手左手の判定なし、自動でトラッキング（4.7 の右手左手の実験に関係）
+  - [x] 2026-12-15：`feature/pointing-preview`（タグ `v0.6.1`）を Jetson で起動できた
+    - Jetson の `setup_config.json` に `preview.window`（`{"fps": 15}`）と `pointing`（ex_setup_config と同じ値）を書き足した。ないと configLoader が KeyError で止まる（`crop`・`idle`・`cpu_average_seconds` はなくても動く）
+    - 動いたもの：全 Manager の初期化、省エネの切り替え、手の切り出しの四角、表示の切り替え（すぐ反映・保存）、PC の窓、コンボ → ECHONET 送信（LIGHT1〜5）
+    - 手なし 51fps・CPU 69%（12/14 は約47fps）
+    - 狙いの線は「指差し」が `eight_directions` か `angle` のときだけ出る（`off` だと `pointingManager.get_preview()` が None。バグではない）
+    - TensorRT の `Using an engine plan file across different models of devices` の警告が出るが、動作に問題なし
+    - まだ：角度方式の精度、手の切り出しの効果（PipeTRT）、手ありの FPS・PC の窓を出したときの FPS
+  - LIGHT の `color_up` / `color_down` が送れないのは、今の device_map（CSV）に LIGHT がないため（ログ：`ECHONET Lite機器が登録されていません: LIGHT`）。12/14 のコンボ実験（15/32）では、コンボ自体は正解（correct=True）で、送信だけ失敗（send_success=False）になっている
 - [ ] 実験とレポートの「結果」の章 → main にマージ
   - 2026-12-14 決定：「結果」の小項目は全部はやらない。**A を先にやり、時間が余れば C**。B は動作確認（スクショ＋文章）、D は「今後の課題」に回す
     - A（測る）：4.6(2)(3)(4) ジェスチャー成功率・誤認識・未認識／4.8(2)(3)(4) 家電ごとの選択成功率・間違い・時間／4.9(1)〜(5) コンボの成立・キャンセル、(8) 日常動作での誤作動／4.10(5)(6) 実機の動作・成功率／4.11(13) Jetson での動作／4.12(1)(5) 全体の FPS・CPU・メモリ
