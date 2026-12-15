@@ -7,8 +7,11 @@ import Recognizers.devicePointing as device_pointing
 import Recognizers.pointingTrial as trial
 import Managers.appliancesManager as appliances
 
-#? method：家電をどちらで選ぶか
-METHODS = ["angle", "eight_directions"]
+#? モード(webの「表示」の「指差し」と同じ3択)
+#?   "off"             ：角度の計算をしない(8方向で選ぶ。線もない)
+#?   "eight_directions"：8方向で選ぶ。角度も計算して線を出す(見比べ用)
+#?   "angle"           ：角度で選ぶ
+MODES = ["off", "eight_directions", "angle"]
 
 #? LIGHT を指差しで確定したら、コンボに行かずにこれを出す
 LIGHT_ACTION = "all_lights_power_off"
@@ -16,6 +19,9 @@ LIGHT_ACTION = "all_lights_power_off"
 enabled = False             #? True：角度の計算を動かす
 method = "eight_directions" #? "angle"：角度で家電を選ぶ / "eight_directions"：今までの8方向で選ぶ
 centers = {}                #? 家電の中心の点 {"AIRCON": (x, y), ...}
+centers_csv = None          #? 中心の点のCSVの場所
+loaded = False              #? True：中心の点のCSVを読んで、pointingTrialも初期化した
+saved_settings = None       #? Initializationで受け取った設定(あとでwebからオンにしたときに使う)
 max_angle_degrees = 20
 min_finger_length_ratio = 0.005
 
@@ -23,20 +29,19 @@ last_result = None          #? 最後の compare_direction() の結果（線の�
 
 
 def Initialization(settings):
-    global enabled
-    global method
-    global centers
+    global centers_csv
     global max_angle_degrees
     global min_finger_length_ratio
-    global last_result
+    global saved_settings
+    global loaded
 
     p.info("pointingManagerを初期化中")
 
     try:
         pointing_settings = settings["pointing"]
 
-        enabled = pointing_settings["enabled"]
-        method = pointing_settings["method"]
+        start_enabled = pointing_settings["enabled"]
+        start_method = pointing_settings["method"]
         max_angle_degrees = pointing_settings["max_angle_degrees"]
         min_finger_length_ratio = pointing_settings["min_finger_length_ratio"]
         centers_csv = pointing_settings["centers_csv"]
@@ -44,21 +49,6 @@ def Initialization(settings):
     except KeyError as error:
         p.error(f"pointingManagerの設定が不足しています: {error}")
         return False
-
-    last_result = None
-
-    if method not in METHODS:
-        p.error(f"pointing.methodが正しくありません: {method}（angle か eight_directions）")
-        return False
-
-    if not enabled:
-        if method == "angle":
-            #!角度で選ぶのに角度の計算を止めていると、家電が選べなくなる
-            p.error("pointing.methodがangleのときは、pointing.enabledをtrueにしてください")
-            return False
-
-        p.success("pointingManagerの初期化完了（角度の計算は使わない）")
-        return True
 
     if max_angle_degrees <= 0 or max_angle_degrees >= 180:
         p.error("max_angle_degreesが正しくありません。")
@@ -68,22 +58,81 @@ def Initialization(settings):
         p.error("min_finger_length_ratioが正しくありません。")
         return False
 
-    centers = device_pointing.load_centers(centers_csv)
-    if centers is None:
+    saved_settings = settings
+    loaded = False
+
+    #?最初のモード(webの「表示」の3択と同じ形にして set_mode に渡す)
+    if not start_enabled:
+        mode = "off"
+    else:
+        mode = start_method
+
+    if not set_mode(mode):
         return False
 
-    #!書き間違いに起動時に気づけるように、appliancesMapにない家電がないか調べる
+    p.success(f"pointingManagerの初期化完了（{get_mode()}）")
+    return True
+
+
+#? 中心の点のCSVを読んで、pointingTrialを初期化する(初めてオンにしたときだけ)
+def load_pointing():
+    global centers
+    global loaded
+
+    if loaded:
+        return True
+
+    new_centers = device_pointing.load_centers(centers_csv)
+    if new_centers is None:
+        return False
+
+    #!書き間違いに気づけるように、appliancesMapにない家電がないか調べる
     #!（appliancesManagerの初期化の後に呼ぶこと）
-    for device in centers:
+    for device in new_centers:
         if appliances.get_appliance(device) is None:
             p.error(f"中心の点のCSVに、appliancesMapにない家電があります: {device}")
             return False
 
-    if not trial.Initialization(settings):
+    if not trial.Initialization(saved_settings):
         return False
 
-    p.success(f"pointingManagerの初期化完了（method: {method}、家電 {len(centers)}台）")
+    centers = new_centers
+    loaded = True
     return True
+
+
+#? モードを変える(起動したときと、webの「表示」から)。返り値：変えられたらTrue
+#? mode："off"(8方向・線なし) / "eight_directions"(8方向＋線を見る) / "angle"(角度で選ぶ)
+def set_mode(mode):
+    global enabled
+    global method
+    global last_result
+
+    if mode not in MODES:
+        p.error(f"指差しのモードが正しくありません: {mode}（{' / '.join(MODES)}）")
+        return False
+
+    if mode == "off":
+        enabled = False
+        method = "eight_directions"
+    else:
+        #?オンにするときは、中心の点のCSVを読む(読めなければ変えない)
+        if not load_pointing():
+            p.error("中心の点が読めないので、指差しのモードを変えられませんでした")
+            return False
+        enabled = True
+        method = mode
+        trial.reset() #?前のモードの途中の状態を残さない
+
+    last_result = None
+    return True
+
+
+#? 今のモード("off" / "eight_directions" / "angle")
+def get_mode():
+    if not enabled:
+        return "off"
+    return method
 
 
 #? 家電を角度で選ぶか（mainがどちらの方式で選ぶかを決めるのに使う）

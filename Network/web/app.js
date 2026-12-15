@@ -37,6 +37,7 @@ async function updateStatus() {
         show("direction", status.direction);
         show("flip", status.flip);
         updateMovie(status.movie);
+        updateView(status.view);
         updateDirectionMap("direction-map", status.direction, status.angle);
         updateDirectionMap("video-direction-map", status.direction, status.angle);
         updateCombo(status.combo);
@@ -929,6 +930,29 @@ document.getElementById("movie-send").addEventListener("change", async (event) =
     }
     await postJson("/api/movie", { action: "send", value: event.target.checked });
 });
+
+// ---------- 表示 ----------
+// 3つのどれかを変えたら、3つまとめて送る(mainが今の値に合わせて、user_config に保存する)
+
+function updateView(view) {
+    // 本体の今の値に合わせる(窓が作れなかったとき・×で閉じたときも、チェックが外れる)
+    if (view === undefined) return;
+    document.getElementById("view-pointing").value = view.pointing;
+    document.getElementById("view-draw-pointing").checked = view.draw_pointing;
+    document.getElementById("view-window").checked = view.window;
+}
+
+async function sendView() {
+    await postJson("/api/view", {
+        pointing: document.getElementById("view-pointing").value,
+        draw_pointing: document.getElementById("view-draw-pointing").checked,
+        window: document.getElementById("view-window").checked,
+    });
+}
+
+document.getElementById("view-pointing").addEventListener("change", sendView);
+document.getElementById("view-draw-pointing").addEventListener("change", sendView);
+document.getElementById("view-window").addEventListener("change", sendView);
 
 // ---------- タブ ----------
 

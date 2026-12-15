@@ -53,5 +53,10 @@
     },
     "movie": {
         "folder": "~/Desktop/KAIT_camera"
+    },
+    "view": {
+        "pointing": "off",
+        "draw_pointing": true,
+        "window": false
     }
 }

@@ -183,6 +183,19 @@
             <label><input type="checkbox" id="movie-send"> 家電に送る（オフのときは、操作の記録に「送っていない」と残すだけ）</label>
             <p id="movie-state">-</p>
 
+            <!-- 表示：変えるとすぐ反映して、user_config に保存する(再起動はいらない) -->
+            <h3>表示</h3>
+            <label>指差し
+                <select id="view-pointing">
+                    <option value="off">8方向で選ぶ（線なし）</option>
+                    <option value="eight_directions">8方向で選ぶ＋角度の線を見る</option>
+                    <option value="angle">角度で選ぶ（線あり）</option>
+                </select>
+            </label>
+            <label><input type="checkbox" id="view-draw-pointing"> スマホの映像に指差しの線を描く</label>
+            <label><input type="checkbox" id="view-window"> PC の窓を出す（本体に画面があるときだけ）</label>
+            <p class="note">線が出るのは、指差しが「線なし」以外のときだけ。角度などのしきい値は setup_config の pointing</p>
+
             <h3>カメラの設定</h3>
             <div id="camera-settings">読み込み中…</div>
             <button type="submit">保存して再起動</button>

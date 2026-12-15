@@ -29,7 +29,8 @@
 
 - `Utils/configLoader.load_setting_config()` が2つを読み、**今までと同じ形の1つの辞書**にまとめて返す（Manager 側は `settings["camera"]["sources"]` などのまま）。まとめ方は1項目ずつ明示的に書いている
 - ポートはユーザー設定に入れない（触ると怖いので）
-- setup_config の `pointing`（指差しの角度方式）と `preview.draw_pointing`・`preview.window` は 2026-12-15 に追加。**Jetson の setup_config にも手で書き足す**（見本は ex_setup_config）
+- setup_config の `pointing`（角度・時間などのしきい値と centers_csv）と `preview.window.fps` は 2026-12-15 に追加。**Jetson の setup_config にも手で書き足す**（見本は ex_setup_config）
+- 「表示」（指差しのモード・スマホの線・PC の窓）は user_config の `"view": {"pointing": "off" / "eight_directions" / "angle", "draw_pointing", "window"}`。web のカメラタブで変えるとすぐ反映して保存（2026-12-15）。configLoader が今までの `pointing.enabled`・`pointing.method`・`preview.draw_pointing`・`preview.window.enabled` に入れ直す（Manager は今までどおり読める）。`view` がない user_config（Jetson の古いもの）は、全部オフ・8方向・線あり
 - `flip`：`none` / `horizontal`（左右）/ `vertical`（上下）/ `both`。全カメラ共通。反転は `cameraManager.read_frame` の1か所だけでかける
 
 ## Web（HTTP）でのプレビューと状態表示
@@ -55,7 +56,7 @@ main.py
 Codex 版（`codex/gesture-preview`）の指差しを、本人の書き方で書き直して移植した。web（3d78f5b）から分岐。**まだコミットしていない**（コミット・push は本人）。
 - タグ `v0.5.0-exp1` → 3d78f5b（12/14 の実験の版、8方向方式）。ローカルだけ、まだ push していない
 - 角度方式：画面上に家電ごとの「中心の点」を置き、人差し指（5番→8番）の向きと「根元→家電の中心」の向きの角度（内積）が一番小さい家電を選ぶ。20度を超えたら選ばない
-- 8方向方式（今まで）と設定で切り替え：
+- 8方向方式（今まで）と切り替え（2026-12-15 から web の「表示」の「指差し」の3択。`off` / `eight_directions` / `angle`。「false + angle」は選べない）：
 
 | `pointing.enabled` | `pointing.method` | 動き |
 |---|---|---|
@@ -80,9 +81,10 @@ main.py
 - 実験の「指差し」は今も8方向で判定している（角度方式で判定するかは未定）
 - 線のプレビュー：
   - スマホの JPEG：縮めた映像に線＋左下に状態の1行（左上は画面外の家電のラベル・課題研究のお題と重なるので使わない）
-  - PC の窓（`preview.window.enabled`、初めは false。15fps に抑える）：映像の上に線＋**左下に文字だけ**（本人の希望でシンプルに。右のパネルはやめた）。q / Esc で止まる（表示はしない。止めるのは web のボタン）
+  - PC の窓（web の「表示」、初めはオフ。15fps に抑える。画面がなくて作れないときは、止めずにオフに戻す）：映像の上に線＋**左下に文字だけ**（本人の希望でシンプルに。右のパネルはやめた）。q / Esc で止まる（表示はしない。止めるのは web のボタン）
   - 文字は英語だけ（cv2.putText は日本語が書けない）。縁取りは同じ太さの黒を上下左右に1px ずらして書く（太い文字だと右にはみ出る）
-  - 画面がない Jetson（SSH だけ）で窓を true にすると起動時にエラー
+  - 画面がない Jetson（SSH だけ）で窓をオンにしても止まらない（警告を出してオフのまま。web のチェックも外れる）
+  - 切り替えの流れ：スマホ → `POST /api/view`（3つまとめて）→ main の `handle_view_change()` → `pointing.set_mode()`（初めてオンにしたときに CSV を読む）・`preview.set_draw_pointing()`・`preview.set_window_enabled()` → 本当に今そうなっている値を `configLoader.save_view()` で保存
 - 家電の中心を登録するツール `pointing_preview.py`（main.py を止めて `.venv/bin/python pointing_preview.py`）：`[ ]` で家電、クリックで中心、`x` で消す、`s` で保存（.tmp に書いて入れ替え）。映像の周りに余白（画面外の LIGHT・AIRCON をクリックするため）。家電には送らない
 - 終了処理（Ctrl+C で終われなかった件）：原因は EchonetLite の受信スレッドが `while True`（daemon でもない）で残っていたこと
   - `EchonetLite.close()`（`stop_event` で受信ループを抜ける＋ソケットを閉じる＋daemon=True）、`echonetManager.close()`、`modelManager.close()`（mediapipe の high/low にも close）、`feedbackManager.close()`

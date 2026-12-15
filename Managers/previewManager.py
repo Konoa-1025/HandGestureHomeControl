@@ -52,14 +52,7 @@ def Initialization(settings):
 
     window_created = False
     if window_enabled:
-        try:
-            #?WINDOW_NORMAL：窓の大きさをマウスで変えられる
-            cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-            window_created = True
-        except cv2.error as error:
-            #!画面がないとき(JetsonをSSHで動かしているときなど)は窓が作れない
-            p.error(f"PCの窓を作れませんでした(setup_configのpreview.window.enabledをfalseにしてください): {error}")
-            return False
+        set_window_enabled(True) #!作れなくても止めない(webの「表示」で、窓はオフに戻る)
 
     p.success("previewManagerの初期化完了")
     return True
@@ -101,6 +94,46 @@ def make_jpeg(frame, pointing_view=None):
         return None
 
     return encoded.tobytes()
+
+
+#?---------- webの「表示」から変える ----------
+
+def set_draw_pointing(value):
+    #?スマホの映像に指差しの線を描くか
+    global draw_pointing
+    draw_pointing = value
+
+
+def set_window_enabled(value):
+    #?PCの窓を出す / 閉じる。返り値：今、窓が出ているか
+    global window_enabled, window_created
+
+    if not value:
+        close_window()
+        window_enabled = False
+        return False
+
+    if window_created:
+        return True
+
+    try:
+        #?WINDOW_NORMAL：窓の大きさをマウスで変えられる
+        cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+        window_created = True
+        window_enabled = True
+        p.success("PCの窓を出しました")
+    except cv2.error as error:
+        #!画面がないとき(JetsonをSSHで動かしているときなど)は窓が作れない
+        p.warning(f"PCの窓を作れませんでした(画面がないときは使えません): {error}")
+        window_created = False
+        window_enabled = False
+
+    return window_created
+
+
+def get_view_info():
+    #?webに見せるもの(今の値)
+    return {"draw_pointing": draw_pointing, "window": window_created}
 
 
 #?---------- PCの窓 ----------

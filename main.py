@@ -107,6 +107,9 @@ def handle_change(change, status):
     elif change["type"] == "movie":
         handle_movie_change(change, status)
 
+    elif change["type"] == "view":
+        handle_view_change(change, status)
+
     elif change["type"] in ("restart", "stop"):
         p.info("再起動します" if change["type"] == "restart" else "停止します")
         return change["type"]
@@ -156,6 +159,31 @@ def handle_movie_change(change, status):
         web.publish_settings(figload.make_settings_view(figload.load_user_config()))
 
     status["movie"] = make_movie_info()
+
+
+def handle_view_change(change, status):
+    #?表示(webの「カメラ」タブ)：すぐ反映して、user_config に保存する
+    if not pointing.set_mode(change["pointing"]):
+        p.error("指差しのモードを変えられませんでした(前のままにします)")
+
+    preview.set_draw_pointing(change["draw_pointing"])
+    preview.set_window_enabled(change["window"]) #!画面がないと窓は作れない(そのときはオフのまま)
+
+    #?保存するのは「本当に今そうなっている値」(変えられなかったものは前のまま)
+    view = make_view_info()
+    figload.save_view(view)
+    status["view"] = view
+    p.success(f"表示を変えました: 指差し {view['pointing']} / 線 {view['draw_pointing']} / PCの窓 {view['window']}")
+
+
+def make_view_info():
+    #?webに見せる表示の今の値(pointingManagerとpreviewManagerから集める)
+    preview_info = preview.get_view_info()
+    return {
+        "pointing": pointing.get_mode(),
+        "draw_pointing": preview_info["draw_pointing"],
+        "window": preview_info["window"],
+    }
 
 
 def make_movie_info():
@@ -292,7 +320,8 @@ def main():
                 "actions": [],         #?操作の記録(add_action_logで足す)
                 "experiment": experiment.get_info(), #?課題研究の実験
                 "record": record.get_info(),         #?録画
-                "movie": make_movie_info()}          #?録画映像(流しているか・何秒目か・家電に送るか)
+                "movie": make_movie_info(),          #?録画映像(流しているか・何秒目か・家電に送るか)
+                "view": make_view_info()}            #?表示(指差しのモード・線・PCの窓)
     start_time = time.monotonic()
     last_loop_time = time.monotonic()
 
@@ -322,6 +351,7 @@ def main():
             status["experiment"] = experiment.get_info()
             status["record"] = record.get_info()
             status["movie"] = make_movie_info()
+            status["view"] = make_view_info() #!窓を×で閉じたときも、webのチェックが外れるように毎回入れる
             experiment.status_log_process(status, record.is_recording()) #?状態の記録(1秒ごとにCSVへ)
 
             front_frame = camera.read_frame("front")

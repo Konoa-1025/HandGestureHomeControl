@@ -51,6 +51,22 @@ def get_movie_change(data):
     return change
 
 
+#?表示(/api/view)の「指差し」の選択肢(Utils/configLoader.py の POINTING_MODES と合わせる)
+POINTING_MODES = ["off", "eight_directions", "angle"]
+
+
+def get_view_change(data):
+    #?/api/view の中身を確かめて、mainに渡す形にする。おかしいときはNone
+    if data.get("pointing") not in POINTING_MODES:
+        return None
+    if not isinstance(data.get("draw_pointing"), bool):
+        return None
+    if not isinstance(data.get("window"), bool):
+        return None
+
+    return {"type": "view", "pointing": data["pointing"], "draw_pointing": data["draw_pointing"], "window": data["window"]}
+
+
 def get_item(data):
     #?指示書の項目番号(例："4.6.2")を取り出す。ないとき・おかしいときはNone
     item = data.get("item")
@@ -136,6 +152,8 @@ class Handler(BaseHTTPRequestHandler):
             change = {"type": "status_log_start", "item": get_item(data)}
         elif path == "/api/status_log/stop":
             change = {"type": "status_log_stop"}
+        elif path == "/api/view" and get_view_change(data) is not None:
+            change = get_view_change(data)
         elif path == "/api/movie" and get_movie_change(data) is not None:
             change = get_movie_change(data)
         elif path == "/api/check" and isinstance(data.get("id"), str) and len(data["id"]) <= 20 \

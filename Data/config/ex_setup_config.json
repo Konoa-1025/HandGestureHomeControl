@@ -108,15 +108,11 @@
         "width": 960,
         "stream_fps": 10,
         "jpeg_quality": 70,
-        "draw_pointing": true,
         "window": {
-            "enabled": false,
             "fps": 15
         }
     },
     "pointing": {
-        "enabled": false,
-        "method": "eight_directions",
         "centers_csv": "Data/homeAppliances/pointCenters.csv",
         "max_angle_degrees": 20,
         "min_finger_length_ratio": 0.005,

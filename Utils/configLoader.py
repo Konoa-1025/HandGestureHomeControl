@@ -17,6 +17,11 @@ FLIP_TYPES = ["none", "horizontal", "vertical", "both"]
 SOUND_TYPES = ["magic", "normal", "silent"] #!Feedback/sound.py の supported_sound_types と合わせる
 MOVIE_SUFFIXES = [".mp4", ".mov", ".avi", ".m4v"] #?録画映像として一覧に出すファイル
 
+#?「表示」(webのカメラタブ)。user_config の "view" に保存する
+#?pointing："off"(8方向・線なし) / "eight_directions"(8方向＋線を見る) / "angle"(角度で選ぶ)
+POINTING_MODES = ["off", "eight_directions", "angle"]
+DEFAULT_VIEW = {"pointing": "off", "draw_pointing": True, "window": False} #?user_config に "view" がないとき
+
 
 def read_json(path):
     if not path.exists():
@@ -38,7 +43,41 @@ def load_setting_config():
     config["echonet"]["device_map_csv"] = user_config["echonet"]["device_map_csv"]
     config["feedback"]["sound"]["type"] = user_config["sound"]["type"]
 
+    #?表示(webで変えられる)。pointing の3択を、今までの enabled と method の2つに分けて入れる
+    view = get_view(user_config)
+    if view["pointing"] == "off":
+        config["pointing"]["enabled"] = False
+        config["pointing"]["method"] = "eight_directions"
+    else:
+        config["pointing"]["enabled"] = True
+        config["pointing"]["method"] = view["pointing"]
+    config["preview"]["draw_pointing"] = view["draw_pointing"]
+    config["preview"]["window"]["enabled"] = view["window"]
+
     return config
+
+
+def get_view(user_config):
+    #?user_config の "view" を読む。ない項目・おかしい値は DEFAULT_VIEW にする(Jetson の古い user_config でも動くように)
+    view = dict(DEFAULT_VIEW)
+
+    if "view" in user_config:
+        saved = user_config["view"]
+        if saved.get("pointing") in POINTING_MODES:
+            view["pointing"] = saved["pointing"]
+        if isinstance(saved.get("draw_pointing"), bool):
+            view["draw_pointing"] = saved["draw_pointing"]
+        if isinstance(saved.get("window"), bool):
+            view["window"] = saved["window"]
+
+    return view
+
+
+def save_view(view):
+    #?webで変えた表示を user_config に保存する(次に起動したときも同じになるように)
+    user_config = load_user_config()
+    user_config["view"] = view
+    save_user_config(user_config)
 
 #?---------- ユーザー設定の変更（web から） ----------
 
@@ -114,6 +153,7 @@ def make_settings_view(user_config):
             "sound": SOUND_TYPES,
             "echonet": list_echonet_maps(),
             "movies": list_movies(user_config), #?録画映像の一覧
+            "pointing_modes": POINTING_MODES,    #?表示の「指差し」の選択肢
         },
     }
 
