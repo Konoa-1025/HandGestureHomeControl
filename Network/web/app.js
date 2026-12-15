@@ -132,9 +132,22 @@ function updateDirectionMap(mapId, direction, angle) {
     line.setAttribute("visibility", "visible");
 }
 
-// 映像の上に重ねるものの表示・非表示
-document.getElementById("show-direction").addEventListener("change", (event) => {
-    document.getElementById("video-direction-map").hidden = !event.target.checked;
+// 映像の上に重ねる方向の図の表示・非表示。選んだものは、このスマホのブラウザに覚えさせる(localStorage)
+//!SVG には .hidden が効かない(HTMLの要素だけのもの)ので、hidden の属性を直接付け外しする
+function applyShowDirection(show) {
+    const map = document.getElementById("video-direction-map");
+    if (show) {
+        map.removeAttribute("hidden");
+    } else {
+        map.setAttribute("hidden", "");
+    }
+}
+const showDirectionCheck = document.getElementById("show-direction");
+showDirectionCheck.checked = localStorage.getItem("showDirection") !== "false"; //?初めは出す
+applyShowDirection(showDirectionCheck.checked);
+showDirectionCheck.addEventListener("change", () => {
+    localStorage.setItem("showDirection", showDirectionCheck.checked ? "true" : "false");
+    applyShowDirection(showDirectionCheck.checked);
 });
 
 // 映像の大きさ(大・中・小)。選んだものは、このスマホのブラウザに覚えさせる(localStorage)
@@ -969,6 +982,11 @@ function updateView(view) {
     document.getElementById("view-draw-pointing").checked = view.draw_pointing;
     document.getElementById("view-window").checked = view.window;
     document.getElementById("view-crop").checked = view.crop;
+
+    // 映像の下にも同じチェックがあるので、そちらも合わせる
+    document.getElementById("quick-crop").checked = view.crop;
+    document.getElementById("quick-draw-pointing").checked = view.draw_pointing;
+    document.getElementById("quick-window").checked = view.window;
 }
 
 async function sendView() {
@@ -984,6 +1002,19 @@ document.getElementById("view-pointing").addEventListener("change", sendView);
 document.getElementById("view-draw-pointing").addEventListener("change", sendView);
 document.getElementById("view-window").addEventListener("change", sendView);
 document.getElementById("view-crop").addEventListener("change", sendView);
+
+// 映像の下のチェック：カメラタブの同じチェックに写してから送る(送るのは sendView の1か所だけ)
+const quickPairs = [
+    ["quick-crop", "view-crop"],
+    ["quick-draw-pointing", "view-draw-pointing"],
+    ["quick-window", "view-window"],
+];
+for (const [quickId, viewId] of quickPairs) {
+    document.getElementById(quickId).addEventListener("change", (event) => {
+        document.getElementById(viewId).checked = event.target.checked;
+        sendView();
+    });
+}
 
 // ---------- タブ ----------
 

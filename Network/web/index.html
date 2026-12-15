@@ -43,7 +43,11 @@
 
     <!-- 映像の上に重ねるものの表示・非表示と、映像の大きさ(このスマホの画面だけ変わる) -->
     <div class="overlay-switches">
-        <label><input type="checkbox" id="show-direction" checked> 方向の図</label>
+        <label><input type="checkbox" id="show-direction" checked> 8方向の図</label>
+        <!-- カメラタブの「表示」と同じもの(ここでも変えられるように。変えると本体に送る) -->
+        <label><input type="checkbox" id="quick-crop"> 遠くの手も探す</label>
+        <label><input type="checkbox" id="quick-draw-pointing"> 狙いの線を表示</label>
+        <label><input type="checkbox" id="quick-window"> PCにも映す</label>
         <label>映像
             <select id="video-size">
                 <option value="large">大</option>
@@ -64,6 +68,9 @@
     </nav>
 
     <section class="tab-page" id="tab-status">
+        <!-- PCの広い画面では左右2列(左：数字、右：方向の図・コンボ・操作の記録)。スマホでは縦に並ぶ -->
+        <div class="status-columns">
+        <div class="status-left">
         <dl>
             <dt>起動してから</dt> <dd id="uptime">-</dd>
             <dt>FPS</dt>        <dd id="fps">-</dd>
@@ -79,6 +86,9 @@
             <dt>反転</dt>        <dd id="flip">-</dd>
             <dt>入力</dt>        <dd id="input">-</dd>
         </dl>
+        </div>
+
+        <div class="status-right">
 
         <!-- 指差しの方向：8つの扇は app.js で作る。確定した方向の扇に色がつき、赤い線がいまの角度 -->
         <h3>指差しの方向</h3>
@@ -95,6 +105,8 @@
 
         <h3>操作の記録（新しい順）</h3>
         <ul id="action-log"></ul>
+        </div>
+        </div>
     </section>
 
     <!-- 家電：見るだけ(ここから家電は動かさない。操作はハンドジェスチャーだけ) -->
@@ -189,9 +201,9 @@
                 <select id="view-flip" name="flip"></select>
             </div>
             <div class="check-list">
-                <label><input type="checkbox" id="view-crop"> 手の切り出し</label>
-                <label><input type="checkbox" id="view-draw-pointing"> 線と四角を描く</label>
-                <label><input type="checkbox" id="view-window"> PCの窓</label>
+                <label><input type="checkbox" id="view-crop"> 遠くの手も探す</label>
+                <label><input type="checkbox" id="view-draw-pointing"> 狙いの線を表示</label>
+                <label><input type="checkbox" id="view-window"> PCにも映す</label>
             </div>
 
             <!-- ② 録画映像：カメラの代わりに、録画した動画を流す(すぐ切り替わる) -->

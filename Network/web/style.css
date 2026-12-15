@@ -76,7 +76,7 @@ tr.selected { background: var(--mustard-light); } /* コンボ中の家電 */
 #video { display: block; width: 100%; background: #000; aspect-ratio: 16 / 9; }
 /* 映像の上に重ねる(video-boxを基準に、SVGを上に置く) */
 #video-box { position: relative; }
-.overlay-switches { display: flex; gap: 16px; margin: 4px 0 0; font-size: 12px; color: var(--gray); }
+.overlay-switches { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; font-size: 12px; color: var(--gray); }
 /* 映像の大きさ(大・中・小) */
 #video-box.size-medium { width: 60%; }
 #video-box.size-small { width: 35%; }
@@ -102,6 +102,12 @@ body.tab-research #video-box { position: sticky; top: 0; z-index: 10; }
 [hidden] { display: none !important; } /* CSSのdisplay指定より hidden を優先する */
 
 /* ---------- 状態タブ ---------- */
+/* 広い画面(PC)だけ左右2列にする。スマホでは今までどおり縦に並ぶ */
+@media (min-width: 700px) {
+    .status-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-items: start; }
+    .status-right h3:first-child { margin-top: 0; }
+}
+.status-left { padding-top: 4px; }
 #action-log { padding-left: 20px; font-family: monospace; }
 #action-log .success { color: var(--green); }
 #action-log .failure { color: var(--red); }
