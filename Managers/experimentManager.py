@@ -58,7 +58,7 @@ csv_path = None
 
 #?状態の記録(4.12：FPS・CPU・メモリを1秒ごとにCSVへ)
 STATUS_COLUMNS = ["time", "elapsed_seconds", "loops_per_second", "fps", "cpu", "memory",
-                  "cascade_mode", "hand", "gesture", "recording", "backend", "platform", "input"]
+                  "cascade_mode", "hand", "gesture", "recording", "backend", "platform", "input", "idle"]
 status_log_path = None      #?記録中のファイル(記録していなければNone)
 status_log_started_at = None
 status_log_last_written = None #?最後に1行書いた時刻
@@ -428,6 +428,7 @@ def status_log_process(status, recording):
         "backend": backend,
         "platform": platform.system() + " " + platform.machine(), #?例：Linux aarch64(Jetson)、Darwin arm64(Mac)
         "input": make_input_text(status), #?カメラか録画映像か(どの映像で測ったか、レポートで分かるように)
+        "idle": status["idle"],           #?省エネ中か(省エネ中は FPS が低いので、レポートで分けられるように)
     }
 
     try:

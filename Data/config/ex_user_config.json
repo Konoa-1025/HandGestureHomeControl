@@ -57,6 +57,7 @@
     "view": {
         "pointing": "off",
         "draw_pointing": true,
-        "window": false
+        "window": false,
+        "crop": true
     }
 }

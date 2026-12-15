@@ -17,6 +17,8 @@ import Core.initializer as initializer
 import Managers.cameraManager as camera
 import Managers.systemManager as system
 import Managers.cascadeManager as cascade
+import Managers.cropManager as crop
+import Managers.idleManager as idle
 import Managers.modelManager as model
 import Managers.recognitionManager as recognize
 import Managers.appliancesManager as appliances
@@ -130,10 +132,12 @@ def handle_movie_change(change, status):
             return
         if camera.open_movie(path, change["name"]):
             combo.reset_combo() #?カメラの途中のコンボが残らないように
+            crop.reset() #?カメラのときの四角を使わないように
 
     elif movie_action == "stop":
         camera.close_movie()
         combo.reset_combo()
+        crop.reset()
 
     elif movie_action == "pause":
         camera.set_movie_paused(True)
@@ -168,12 +172,13 @@ def handle_view_change(change, status):
 
     preview.set_draw_pointing(change["draw_pointing"])
     preview.set_window_enabled(change["window"]) #!画面がないと窓は作れない(そのときはオフのまま)
+    crop.set_enabled(change["crop"])
 
     #?保存するのは「本当に今そうなっている値」(変えられなかったものは前のまま)
     view = make_view_info()
     figload.save_view(view)
     status["view"] = view
-    p.success(f"表示を変えました: 指差し {view['pointing']} / 線 {view['draw_pointing']} / PCの窓 {view['window']}")
+    p.success(f"表示を変えました: 指差し {view['pointing']} / 線 {view['draw_pointing']} / PCの窓 {view['window']} / 手の切り出し {view['crop']}")
 
 
 def make_view_info():
@@ -183,6 +188,7 @@ def make_view_info():
         "pointing": pointing.get_mode(),
         "draw_pointing": preview_info["draw_pointing"],
         "window": preview_info["window"],
+        "crop": crop.is_enabled(),
     }
 
 
@@ -321,7 +327,9 @@ def main():
                 "experiment": experiment.get_info(), #?課題研究の実験
                 "record": record.get_info(),         #?録画
                 "movie": make_movie_info(),          #?録画映像(流しているか・何秒目か・家電に送るか)
-                "view": make_view_info()}            #?表示(指差しのモード・線・PCの窓)
+                "view": make_view_info(),            #?表示(指差しのモード・線・PCの窓・手の切り出し)
+                "crop_box": None,                    #?手の切り出しの四角(画面の割合)
+                "idle": False}                       #?省エネ中か
     start_time = time.monotonic()
     last_loop_time = time.monotonic()
 
@@ -352,6 +360,8 @@ def main():
             status["record"] = record.get_info()
             status["movie"] = make_movie_info()
             status["view"] = make_view_info() #!窓を×で閉じたときも、webのチェックが外れるように毎回入れる
+            status["crop_box"] = crop.get_box() #?手の切り出しの四角(PCの窓に描く。前のループのもの)
+            status["idle"] = idle.is_idle()
             experiment.status_log_process(status, record.is_recording()) #?状態の記録(1秒ごとにCSVへ)
 
             front_frame = camera.read_frame("front")
@@ -372,17 +382,31 @@ def main():
 
             is_motion = cascade_result["is_motion"]
             cased_frame = cascade_result["cased_frame"]
+
+            #?省エネ：動きも手もない時間が続いたらゆっくりにする(コンボ中・実験中はゆっくりにしない)
+            is_active = False
+            if is_motion or last_is_hand:
+                is_active = True
+            if combo.is_combo() or experiment.is_running():
+                is_active = True
+            idle.update(is_active)
             record.set_frame(cased_frame) #?録画する映像(手はまだ空)
             preview.set_frame(cased_frame) #?PCの窓に出す映像(描くのは次のループの最初)
 
             #?スマホに送る映像。指差しの線は前のループの結果(この下でモデルを動かす前なので)
-            jpeg = preview.make_jpeg(cased_frame, pointing.get_preview())
+            jpeg = preview.make_jpeg(cased_frame, pointing.get_preview(), crop.get_box())
             if jpeg is not None:
                 web.publish_frame(jpeg)
             if not is_motion and not last_is_hand: #!人がいないかつ手が映っていないならモデルに投げない
+                crop.reset() #?モデルを動かさない間は、切る四角も出さない
+                idle.wait(now) #?省エネ中なら、ここで少し待つ(nowはこのループの最初の時刻)
                 continue
 
-            hand_landmarks = model.model_process(cased_frame,system.get_cpu(),0) #?返り値：手の認識,ランドマーク位置
+            #?手の切り出し：手のありそうな所だけを切ってモデルに渡す(遠くの小さい手も見つかるように)
+            crop.decide_box(cased_frame.shape, cascade_result["motion_box"]) #?前の手 → 動いたところ → 画面全体 の順に決める
+            crop_frame = crop.cut(cased_frame)
+            hand_landmarks = model.model_process(crop_frame,system.get_cpu(),0) #?返り値：手の認識,ランドマーク位置
+            hand_landmarks = crop.restore(hand_landmarks) #!手の点を元の画面の割合に戻す(この下は今までどおり)
             last_is_hand = hand_landmarks["is_hand"]
             record.set_hands(hand_landmarks["hands"]) #?録画に描く手の点
 

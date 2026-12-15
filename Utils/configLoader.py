@@ -20,7 +20,7 @@ MOVIE_SUFFIXES = [".mp4", ".mov", ".avi", ".m4v"] #?録画映像として一覧�
 #?「表示」(webのカメラタブ)。user_config の "view" に保存する
 #?pointing："off"(8方向・線なし) / "eight_directions"(8方向＋線を見る) / "angle"(角度で選ぶ)
 POINTING_MODES = ["off", "eight_directions", "angle"]
-DEFAULT_VIEW = {"pointing": "off", "draw_pointing": True, "window": False} #?user_config に "view" がないとき
+DEFAULT_VIEW = {"pointing": "off", "draw_pointing": True, "window": False, "crop": True} #?user_config に "view" がないとき
 
 
 def read_json(path):
@@ -53,6 +53,11 @@ def load_setting_config():
         config["pointing"]["method"] = view["pointing"]
     config["preview"]["draw_pointing"] = view["draw_pointing"]
     config["preview"]["window"]["enabled"] = view["window"]
+    if "crop" in config:
+        config["crop"]["enabled"] = view["crop"]
+    else:
+        #!古い setup_config(Jetson)には "crop" がない。cropManager はしきい値を初めの値にして、オン / オフだけここから使う
+        config["crop"] = {"enabled": view["crop"]}
 
     return config
 
@@ -69,6 +74,8 @@ def get_view(user_config):
             view["draw_pointing"] = saved["draw_pointing"]
         if isinstance(saved.get("window"), bool):
             view["window"] = saved["window"]
+        if isinstance(saved.get("crop"), bool):
+            view["crop"] = saved["crop"]
 
     return view
 

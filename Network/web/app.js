@@ -27,6 +27,7 @@ async function updateStatus() {
 
         show("uptime", status.uptime === undefined ? null : formatTime(status.uptime));
         show("fps", status.fps);
+        show("idle", status.idle ? "省エネ中（人が動くと戻る）" : "全力");
         show("cpu", status.cpu === null ? null : status.cpu + " %");
         show("memory", status.memory === null ? null : status.memory + " %");
         show("cascade-mode", status.cascade_mode);
@@ -940,6 +941,7 @@ function updateView(view) {
     document.getElementById("view-pointing").value = view.pointing;
     document.getElementById("view-draw-pointing").checked = view.draw_pointing;
     document.getElementById("view-window").checked = view.window;
+    document.getElementById("view-crop").checked = view.crop;
 }
 
 async function sendView() {
@@ -947,12 +949,14 @@ async function sendView() {
         pointing: document.getElementById("view-pointing").value,
         draw_pointing: document.getElementById("view-draw-pointing").checked,
         window: document.getElementById("view-window").checked,
+        crop: document.getElementById("view-crop").checked,
     });
 }
 
 document.getElementById("view-pointing").addEventListener("change", sendView);
 document.getElementById("view-draw-pointing").addEventListener("change", sendView);
 document.getElementById("view-window").addEventListener("change", sendView);
+document.getElementById("view-crop").addEventListener("change", sendView);
 
 // ---------- タブ ----------
 

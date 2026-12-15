@@ -93,6 +93,25 @@ main.py
 - 確かめたこと：仮の手・仮のカメラで、ブラインドの選択→コンボ、LIGHT の消灯（1回だけ）、Ctrl+C で約1秒で終了、窓の表示、ツールのクリックと保存。Python 3.8 の文法は全ファイル OK
 - まだ：本物のカメラでの角度方式、ツールでの本番の登録、Jetson で窓を出したときの FPS
 
+## 手の切り出し（ブランチ `feature/pointing-preview`、2026-12-15）
+遠い手が認識されない原因：手のモデル（mediapipe も PipeTRT も）は画面全体を約 192×192 に縮めてから手のひらを探すので、小さい手は数ピクセルになって見つからない（解像度を上げても効かない）。手のありそうな所だけを切ってから渡す。
+- 比べた結果（scratchpad の試しスクリプト、1280×720・1秒5枚・1枚ずつ探す）：エアコン 指差し そのまま 6.7% → 動いたところ 45.9% / Pose の手首 64.2% / Pose の体 50.7%、位置別 遠距離 11.2% → 57.4% / 80.3% / 74.4%。Pose は約2倍重い・1人しか見ない（パソコンの人を選ぶことがある）・PipeTRT にないので、**動いたところ（A）を採用**
+- main.py に入れたあと（録画映像、実時間）：エアコン 指差し で手が見つかった秒が 11秒 → 34秒（53秒中）。FPS は 13.5 → 12.6
+- 流れ：`motionCascade.is_human()` が差分の一番大きいかたまりを四角に（`get_motion_box()`、画面の割合、1秒残す）→ `cascadeManager` の返り値 `motion_box` → main で `crop.decide_box()` → `crop.cut()` → `model.model_process()` → `crop.restore()`（手の点を元の画面の割合に戻す。この下は変えていない）
+- `cropManager.decide_box()`：①前の絵で手があった → 手の大きさ×3 の正方形 ②動いたところ → ×1.2 の正方形 ③どちらもない → 切らない。一番小さくて画面の高さの 25%。真ん中が近く大きさも近ければ四角を動かさない（モデルの追いかけが混乱するので）
+- 設定：setup_config の `"crop": {margin, min_size_ratio, hand_box_scale, hold_seconds}`（Jetson の古い setup_config になくても初めの値で動く）。オン / オフは web の「表示」→ user_config の `view.crop`（初めはオン）
+- 表示：スマホの映像と PC の窓に橙の細い四角（「線と四角を描く」がオンのとき）
+- まだ：本物のカメラ・Jetson（PipeTRT）での確認
+
+## 省エネ（ブランチ `feature/pointing-preview`、2026-12-15）
+前から言われていた「人がいないときは処理をゆっくりにして負荷を減らす」。
+- `Managers/idleManager.py`：動きも手もない時間が `after_seconds`（3秒）続いたら省エネ → ループを `fps`（10）に抑える。動きか手があったらすぐ全力に戻す。コンボ中・実験中は省エネにしない
+- main：Cascade の後で `idle.update(is_active)`、モデルを飛ばす `continue` の手前で `idle.wait(now)`（now はループの最初の時刻。1/fps 秒たつまで待つ）
+- 設定：setup_config の `"idle": {"enabled", "after_seconds", "fps"}`（古い setup_config になくても初めの値で動く）
+- 表示：状態タブの「省エネ」、PC の窓の fps の行に `IDLE`、状態の記録の CSV に `idle` の列（省エネ中は FPS が低いので、4.12 の FPS はこの列で分ける）
+- 確かめたこと（Mac、録画映像を一時停止して動きなしを作った）：3秒後に省エネ、fps 19 → 9.6、main のプロセスの CPU 66% → 40%、再開で全力に戻る（流している間は 21fps・210%）
+- 気をつけること：省エネ中はカメラを読む間隔が空くので、人が入ってきた最初の1枚が少し古い（0.1秒くらい）。まだ本物のカメラ・Jetson では試していない
+
 ## 録画映像を web から流す（ブランチ `feature/pointing-preview`、2026-12-15）
 模擬家屋で撮った動画を、カメラの代わりに流して認識させる。web の「カメラ」タブの上の「録画映像」から操作（再起動いらない）。
 - 動画のフォルダ：`user_config` の `"movie": {"folder": "~/Desktop/KAIT_camera"}`（git に入れない。Jetson は別の場所を書ける）。一覧は `configLoader.list_movies()`（.mp4 / .mov / .avi / .m4v）

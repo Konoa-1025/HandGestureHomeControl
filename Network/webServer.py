@@ -63,8 +63,11 @@ def get_view_change(data):
         return None
     if not isinstance(data.get("window"), bool):
         return None
+    if not isinstance(data.get("crop"), bool):
+        return None
 
-    return {"type": "view", "pointing": data["pointing"], "draw_pointing": data["draw_pointing"], "window": data["window"]}
+    return {"type": "view", "pointing": data["pointing"], "draw_pointing": data["draw_pointing"],
+            "window": data["window"], "crop": data["crop"]}
 
 
 def get_item(data):

@@ -61,6 +61,7 @@
         <dl>
             <dt>起動してから</dt> <dd id="uptime">-</dd>
             <dt>FPS</dt>        <dd id="fps">-</dd>
+            <dt>省エネ</dt>      <dd id="idle">-</dd>
             <dt>CPU</dt>        <dd id="cpu">-</dd>
             <dt>メモリ</dt>      <dd id="memory">-</dd>
             <dt>Cascade</dt>    <dd id="cascade-mode">-</dd>
@@ -192,7 +193,8 @@
                     <option value="angle">角度で選ぶ（線あり）</option>
                 </select>
             </label>
-            <label><input type="checkbox" id="view-draw-pointing"> スマホの映像に指差しの線を描く</label>
+            <label><input type="checkbox" id="view-crop"> 手の切り出し（動いたところ・手の周りだけをモデルに渡す。遠くの手が見つかりやすい）</label>
+            <label><input type="checkbox" id="view-draw-pointing"> スマホの映像に指差しの線と切り出しの四角（橙）を描く</label>
             <label><input type="checkbox" id="view-window"> PC の窓を出す（本体に画面があるときだけ）</label>
             <p class="note">線が出るのは、指差しが「線なし」以外のときだけ。角度などのしきい値は setup_config の pointing</p>
 

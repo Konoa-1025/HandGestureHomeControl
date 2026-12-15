@@ -58,9 +58,10 @@ def Initialization(settings):
     return True
 
 
-def make_jpeg(frame, pointing_view=None):
+def make_jpeg(frame, pointing_view=None, crop_box=None):
     #?送る間隔に達していなければNoneを返す(毎フレーム作ると認識が遅くなるため)
     #?pointing_view：pointingManager.get_preview() の返り値(角度方式を使わないときはNone)
+    #?crop_box：cropManager.get_box() の返り値(切っていないときはNone)
     global last_encoded_at
 
     if frame is None:
@@ -81,7 +82,9 @@ def make_jpeg(frame, pointing_view=None):
         #!縮めないときは、元の映像(録画にも使う)に線を描かないようにコピーする
         frame = frame.copy()
 
-    #?指差しの線を描く(縮めたあとの小さい映像に描く方が軽い)
+    #?指差しの線と、手の切り出しの四角を描く(縮めたあとの小さい映像に描く方が軽い)
+    if draw_pointing:
+        pointing_preview.draw_crop_box(frame, crop_box)
     if draw_pointing and pointing_view is not None:
         pointing_preview.draw_stream(frame, pointing_view, source_shape)
 

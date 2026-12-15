@@ -7,6 +7,8 @@ import Utils.logger as p
 import Managers.actionManager as action
 import Managers.cameraManager as camera
 import Managers.cascadeManager as cascade
+import Managers.cropManager as crop
+import Managers.idleManager as idle
 import Managers.comboManager as combo
 import Managers.systemManager as system
 import Managers.tcpManager as tcp
@@ -34,6 +36,14 @@ def Managers_initialize(config):
     
     if not cascade.Initialization(config):
         p.error("cascadeManagerの初期化に失敗しました")
+        return False
+
+    if not crop.Initialization(config):
+        p.error("cropManagerの初期化に失敗しました")
+        return False
+
+    if not idle.Initialization(config):
+        p.error("idleManagerの初期化に失敗しました")
         return False
     
     if not combo.Initialization(config):

@@ -14,6 +14,7 @@ COLOR_NEAREST = (240, 200, 80)    #?黄：一番近いけど max_angle を超え
 COLOR_OTHER = (100, 200, 240)     #?水色：それ以外の家電
 COLOR_FINGER = (255, 120, 200)    #?ピンク：指の矢印
 COLOR_TEXT = (240, 240, 240)      #?白：文字
+COLOR_CROP = (255, 160, 0)        #?橙：手の切り出しの四角
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 LINE_HEIGHT = 22                  #?文字の1行の高さ
@@ -150,6 +151,21 @@ def make_state_text(result, state):
     return text
 
 
+#?---------- 手の切り出しの四角 ----------
+
+def draw_crop_box(image, crop_box):
+    #?crop_box：cropManager.get_box() の返り値(画面の割合)。Noneなら描かない
+    if crop_box is None:
+        return image
+
+    height = image.shape[0]
+    width = image.shape[1]
+    top_left = to_int_point(crop_box[0] * width, crop_box[1] * height)
+    bottom_right = to_int_point(crop_box[2] * width, crop_box[3] * height)
+    cv2.rectangle(image, top_left, bottom_right, COLOR_CROP, 1)
+    return image
+
+
 #?---------- スマホの映像 ----------
 
 def draw_stream(image, pointing_view, source_shape):
@@ -169,6 +185,8 @@ def make_window_image(frame, pointing_view, status):
     width = frame.shape[1]
     image = cv2.resize(frame, (WINDOW_WIDTH, int(height * WINDOW_WIDTH / width)))
 
+    draw_crop_box(image, status["crop_box"])
+
     if pointing_view is not None:
         draw_pointing(image, pointing_view["centers"], pointing_view["result"], frame.shape,
                       0, 0, image.shape[1], image.shape[0])
@@ -176,7 +194,10 @@ def make_window_image(frame, pointing_view, status):
     #?文字は全部左下にまとめる
     #!上の方は、画面の外にある家電(LIGHT・AIRCONなど)のラベルが端に寄せて描かれるので使わない
     lines = []
-    lines.append(str(status["fps"]) + " fps   CPU " + str(status["cpu"]) + "%   MEM " + str(status["memory"]) + "%")
+    fps_line = str(status["fps"]) + " fps   CPU " + str(status["cpu"]) + "%   MEM " + str(status["memory"]) + "%"
+    if status["idle"]:
+        fps_line = fps_line + "   IDLE"
+    lines.append(fps_line)
     if status["record"]["recording"]:
         lines.append("REC " + str(status["record"]["seconds"]) + "s")
     if status["experiment"]["running"]:

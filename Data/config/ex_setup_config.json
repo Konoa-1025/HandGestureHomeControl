@@ -112,6 +112,17 @@
             "fps": 15
         }
     },
+    "idle": {
+        "enabled": true,
+        "after_seconds": 3.0,
+        "fps": 10
+    },
+    "crop": {
+        "margin": 1.2,
+        "min_size_ratio": 0.25,
+        "hand_box_scale": 3.0,
+        "hold_seconds": 1.0
+    },
     "pointing": {
         "centers_csv": "Data/homeAppliances/pointCenters.csv",
         "max_angle_degrees": 20,
