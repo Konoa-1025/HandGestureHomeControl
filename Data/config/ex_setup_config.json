@@ -35,6 +35,8 @@
         "backend": "mediapipe",
         "switch_threshold": {
             "cpu_percent":    { "low": 70, "high": 90 },
+            "cpu_average_seconds": 2.0,
+            "hold_seconds": 5.0,
             "memory_percent": { "low": 70, "high": 90 }
         },
         "profiles": {

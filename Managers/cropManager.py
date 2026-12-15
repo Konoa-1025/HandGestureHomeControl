@@ -9,9 +9,7 @@ enabled = True          #? True：切り出す / False：今までどおり画�
 margin = 1.2            #? 動いたところの四角を何倍に広げるか
 min_size_ratio = 0.25   #? 四角の一番小さい大きさ(画面の高さの割合)
 hand_box_scale = 3.0    #? 手が見つかっているとき、手の大きさの何倍で切るか
-STAY_RATIO = 0.2        #? 新しい真ん中が、今の四角の真ん中からこれ(四角の一辺の割合)以内なら、四角を動かさない
-STAY_SIZE_MIN = 0.7     #? 大きさの変わり方がこの範囲なら、四角を動かさない
-STAY_SIZE_MAX = 1.4
+EDGE_RATIO = 0.0        #? 手が四角の端からこれ(四角の一辺の割合)より内側にいる間は、四角を動かさない(0：四角の中にいればよい。0.05 にすると動かしすぎて少し悪くなった)
 
 current_box = None      #? 今の切る四角(ピクセル)(左, 上, 右, 下)。Noneなら画面全体
 current_shape = None    #? 四角を決めたときの画面の大きさ (高さ, 幅)
@@ -107,7 +105,13 @@ def decide_box(frame_shape, motion_box):
         current_box = None
         current_shape = (height, width)
 
-    #?① 前の絵で手があった
+    #!手が今の四角の中にいる間は、四角を動かさない
+    #!(モデルは前の絵の手の場所を「渡した画像の中の位置」で覚えて追いかけるので、四角を動かすと次の絵で必ず見失う)
+    if last_hand_box is not None and current_box is not None:
+        if is_inside(last_hand_box, current_box):
+            return
+
+    #?① 前の絵で手があった(四角の端から出そうなときと、画面全体で見つけたとき)
     if last_hand_box is not None:
         x1, y1, x2, y2 = last_hand_box
         center_x = (x1 + x2) / 2
@@ -135,20 +139,6 @@ def decide_box(frame_shape, motion_box):
     if side > height:
         side = height
 
-    #!四角が毎回ずれると、モデルの「追いかけ」(前の絵の手の場所を使う)が混乱するので、近ければ動かさない
-    if current_box is not None:
-        old_x1, old_y1, old_x2, old_y2 = current_box
-        old_side = old_x2 - old_x1
-        old_center_x = (old_x1 + old_x2) / 2
-        old_center_y = (old_y1 + old_y2) / 2
-
-        near_x = abs(center_x - old_center_x) < old_side * STAY_RATIO
-        near_y = abs(center_y - old_center_y) < old_side * STAY_RATIO
-        same_size = STAY_SIZE_MIN < side / old_side < STAY_SIZE_MAX
-
-        if near_x and near_y and same_size:
-            return
-
     #?画面からはみ出たら、大きさはそのままで内側にずらす
     x1 = center_x - side / 2
     y1 = center_y - side / 2
@@ -162,6 +152,23 @@ def decide_box(frame_shape, motion_box):
         y1 = height - side
 
     current_box = (int(x1), int(y1), int(x1 + side), int(y1 + side))
+
+
+def is_inside(hand_box, box):
+    #?手の四角が、box の端から EDGE_RATIO より内側にあるか
+    hand_x1, hand_y1, hand_x2, hand_y2 = hand_box
+    x1, y1, x2, y2 = box
+    edge = (x2 - x1) * EDGE_RATIO
+
+    if hand_x1 < x1 + edge:
+        return False
+    if hand_y1 < y1 + edge:
+        return False
+    if hand_x2 > x2 - edge:
+        return False
+    if hand_y2 > y2 - edge:
+        return False
+    return True
 
 
 #? 決めた四角で切る(四角がなければ、そのまま返す)
