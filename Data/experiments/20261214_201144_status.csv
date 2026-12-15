@@ -1,0 +1,8 @@
+﻿time,elapsed_seconds,loops_per_second,fps,cpu,memory,cascade_mode,hand,gesture,recording,backend,platform
+20:11:45,1.0,36.7,26.4,90.0,62.5,high,True,,False,pipetrt,Linux aarch64
+20:11:46,2.0,27.9,17.3,100.0,62.5,high,True,OPEN_HAND,False,pipetrt,Linux aarch64
+20:11:47,3.1,26.0,28.5,100.0,62.5,high,True,POINT,False,pipetrt,Linux aarch64
+20:11:48,4.1,28.4,29.3,80.0,62.5,high,False,,False,pipetrt,Linux aarch64
+20:11:49,5.2,31.0,5.6,51.0,62.5,high,True,OPEN_HAND,False,pipetrt,Linux aarch64
+20:11:51,6.3,26.4,13.0,86.2,62.5,high,True,OPEN_HAND,False,pipetrt,Linux aarch64
+20:11:52,7.3,25.7,18.6,83.3,62.5,high,False,,False,pipetrt,Linux aarch64
