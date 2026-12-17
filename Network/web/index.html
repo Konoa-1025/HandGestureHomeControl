@@ -1,0 +1,258 @@
+<!doctype html>
+<!-- Network/web/index.html -->
+<!-- 役割：スマホ用の画面 -->
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HandGestureHomeControl</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <!-- 一番上：名前と、つながっているか -->
+    <header class="top">
+        <h1><span class="marker">HandGestureHomeControl</span></h1>
+        <span id="connection">接続中…</span>
+    </header>
+
+    <!-- FPS・CPU と、再起動・停止 -->
+    <div class="top-row">
+        <span id="top-numbers">-</span>
+        <span class="controls">
+            <button id="restart-button" type="button">再起動</button>
+            <button id="stop-button" type="button">停止</button>
+        </span>
+    </div>
+    <p id="restart-box" hidden>設定を反映するには再起動が必要です</p>
+
+    <!-- 映像の上に、透明なSVGを重ねて描く -->
+    <div id="video-box">
+        <img id="video" src="/stream.mjpg" alt="カメラ映像">
+
+        <!-- 実験中だけ、今のお題を映像の左上に重ねる(映像を見ながらお題が分かるように) -->
+        <div id="video-experiment" hidden>
+            <span id="video-experiment-picture"></span>
+            <span id="video-experiment-text"></span>
+        </div>
+
+        <!-- 方向の図(薄く、右下に) -->
+        <svg id="video-direction-map" class="direction-map" viewBox="-100 -100 200 200">
+            <line id="video-direction-map-line" class="angle-line" x1="0" y1="0" x2="0" y2="0" visibility="hidden"></line>
+        </svg>
+    </div>
+
+    <!-- 映像の上に重ねるものの表示・非表示と、映像の大きさ(このスマホの画面だけ変わる) -->
+    <div class="overlay-switches">
+        <label><input type="checkbox" id="show-direction" checked> 8方向の図</label>
+        <!-- カメラタブの「表示」と同じもの(ここでも変えられるように。変えると本体に送る) -->
+        <label><input type="checkbox" id="quick-crop"> 遠くの手も探す</label>
+        <label><input type="checkbox" id="quick-draw-pointing"> 狙いの線を表示</label>
+        <label><input type="checkbox" id="quick-window"> PCにも映す</label>
+        <label>映像
+            <select id="video-size">
+                <option value="large">大</option>
+                <option value="medium">中</option>
+                <option value="small">小</option>
+            </select>
+        </label>
+    </div>
+
+    <!-- タブ：ボタンを押すと、同じ data-tab の名前のページだけ表示する -->
+    <nav class="tabs">
+        <button type="button" data-tab="status" class="active">状態</button>
+        <button type="button" data-tab="home">家電</button>
+        <button type="button" data-tab="camera">カメラ</button>
+        <button type="button" data-tab="other">家・音</button>
+        <button type="button" data-tab="log">ログ</button>
+        <button type="button" data-tab="research">課題研究</button>
+    </nav>
+
+    <section class="tab-page" id="tab-status">
+        <!-- PCの広い画面では左右2列(左：数字、右：方向の図・コンボ・操作の記録)。スマホでは縦に並ぶ -->
+        <div class="status-columns">
+        <div class="status-left">
+        <dl>
+            <dt>起動してから</dt> <dd id="uptime">-</dd>
+            <dt>FPS</dt>        <dd id="fps">-</dd>
+            <dt>省エネ</dt>      <dd id="idle">-</dd>
+            <dt>CPU</dt>        <dd id="cpu">-</dd>
+            <dt>メモリ</dt>      <dd id="memory">-</dd>
+            <dt>Cascade</dt>    <dd id="cascade-mode">-</dd>
+            <dt>手</dt>         <dd id="hand">-</dd>
+            <dt>ジェスチャー（確定前）</dt> <dd id="raw-gesture">-</dd>
+            <dt>ジェスチャー（確定）</dt>  <dd id="gesture">-</dd>
+            <dt>角度</dt>        <dd id="angle">-</dd>
+            <dt>方向</dt>        <dd id="direction">-</dd>
+            <dt>反転</dt>        <dd id="flip">-</dd>
+            <dt>入力</dt>        <dd id="input">-</dd>
+        </dl>
+        </div>
+
+        <div class="status-right">
+
+        <!-- 指差しの方向：8つの扇は app.js で作る。確定した方向の扇に色がつき、赤い線がいまの角度 -->
+        <h3>指差しの方向</h3>
+        <svg id="direction-map" class="direction-map" viewBox="-100 -100 200 200" width="220" height="220">
+            <line id="direction-map-line" class="angle-line" x1="0" y1="0" x2="0" y2="0" visibility="hidden"></line>
+        </svg>
+
+        <h3>コンボ</h3>
+        <dl>
+            <dt>家電</dt>     <dd id="combo-appliance">-</dd>
+            <dt>入力した手</dt> <dd id="combo-history">-</dd>
+            <dt>残り時間</dt>  <dd id="combo-remaining">-</dd>
+        </dl>
+
+        <h3>操作の記録（新しい順）</h3>
+        <ul id="action-log"></ul>
+        </div>
+        </div>
+    </section>
+
+    <!-- 家電：見るだけ(ここから家電は動かさない。操作はハンドジェスチャーだけ) -->
+    <section class="tab-page" id="tab-home" hidden>
+        <h3>家電の状態</h3>
+        <p class="note">家電に問い合わせた値ではなく、このプログラムが最後に送った命令から考えた状態です（リモコンなどで変えた分は入りません）</p>
+        <table>
+            <thead>
+                <tr><th>家電</th><th>電源</th><th>その他</th></tr>
+            </thead>
+            <tbody id="device-table"></tbody>
+        </table>
+
+        <h3>コンボ一覧</h3>
+        <p class="note">指差しで家電を選んでから、手を順番に出すと動きます。コンボ中の家電の行に色がつきます</p>
+        <table>
+            <thead>
+                <tr><th>家電</th><th>指差し</th><th>手の順番</th><th>アクション</th></tr>
+            </thead>
+            <tbody id="combo-table"></tbody>
+        </table>
+    </section>
+
+    <section class="tab-page" id="tab-research" hidden>
+        <!-- 録画と状態の記録(どの実験とも一緒に使える) -->
+        <div class="recorder-row">
+            <button id="record-start" type="button">● 録画開始</button>
+            <button id="record-stop" type="button">■ 録画停止</button>
+            <span id="record-state">-</span>
+        </div>
+        <div class="recorder-row">
+            <button id="status-log-start" type="button">状態の記録を開始</button>
+            <button id="status-log-stop" type="button">記録を停止</button>
+            <span id="status-log-state">-</span>
+        </div>
+        <p class="note">録画は Data/recordings/、状態の記録（1秒ごとの FPS・CPU・メモリ）は Data/experiments/ に保存</p>
+
+        <!-- 実験の開始・中止(家電は動かさない。数えるだけ) -->
+        <div class="experiment-controls">
+            <label>実験
+                <select id="experiment-type">
+                    <option value="gesture">ジェスチャーの正解率</option>
+                    <option value="pointing">指差しの方向の正確さ</option>
+                    <option value="combo">コンボの成功率</option>
+                </select>
+            </label>
+            <label>1つのお題の回数 <input id="experiment-count" type="number" min="1" max="20" value="3"></label>
+            <button id="experiment-start" type="button">開始</button>
+            <button id="experiment-stop" type="button">中止</button>
+        </div>
+        <p class="note" id="experiment-note"></p>
+
+        <!-- 今のお題(大きく) -->
+        <div id="experiment-box">
+            <p id="experiment-item">-</p>
+            <p id="experiment-progress">-</p>
+            <p id="experiment-picture"></p>
+            <p id="experiment-target">-</p>
+            <p id="experiment-message">-</p>
+            <p id="experiment-last">-</p>
+        </div>
+
+        <h3>結果</h3>
+        <p class="note">ファイル：<span id="experiment-file">-</span>（Data/experiments/ に保存）</p>
+        <table>
+            <thead>
+                <tr><th>お題</th><th>回数</th><th>正解</th><th>正解率</th><th>平均反応時間</th><th id="angle-error-head">平均角度のずれ</th></tr>
+            </thead>
+            <tbody id="experiment-table"></tbody>
+        </table>
+
+        <!-- 指示書：中身は research.json。app.js で作る -->
+        <h3>指示書（レポート「4. 結果」）</h3>
+        <div id="research-guide">読み込み中…</div>
+    </section>
+
+    <!-- カメラと家・効果音は1つのフォーム。どちらのタブの「保存して再起動」でも全部まとめて送る -->
+    <form id="settings-form">
+        <section class="tab-page" id="tab-camera" hidden>
+            <!-- ボタンは type="button"(押しても「保存して再起動」にならないように) -->
+
+            <!-- ① 表示：変えるとすぐ反映して、user_config に保存する(再起動はいらない) -->
+            <h3><span class="marker">表示</span> <small>すぐ変わる</small></h3>
+            <div class="form-grid">
+                <label for="view-pointing">指差し</label>
+                <select id="view-pointing">
+                    <option value="off">8方向（線なし）</option>
+                    <option value="eight_directions">8方向＋角度の線</option>
+                    <option value="angle">角度で選ぶ</option>
+                </select>
+                <label for="view-flip">反転</label>
+                <select id="view-flip" name="flip"></select>
+            </div>
+            <div class="check-list">
+                <label><input type="checkbox" id="view-crop"> 遠くの手も探す</label>
+                <label><input type="checkbox" id="view-draw-pointing"> 狙いの線を表示</label>
+                <label><input type="checkbox" id="view-window"> PCにも映す</label>
+            </div>
+
+            <!-- ② 録画映像：カメラの代わりに、録画した動画を流す(すぐ切り替わる) -->
+            <h3><span class="marker">録画映像</span></h3>
+            <div class="movie-row">
+                <select id="movie-select"></select>
+                <button id="movie-start" type="button">流す</button>
+                <button id="movie-refresh" type="button" title="動画の一覧を読み直す">更新</button>
+            </div>
+            <div class="movie-row">
+                <button id="movie-pause" type="button">一時停止</button>
+                <button id="movie-restart" type="button">最初から</button>
+                <button id="movie-stop" type="button">カメラに戻す</button>
+            </div>
+            <div class="check-list">
+                <label><input type="checkbox" id="movie-loop" checked> くり返す</label>
+                <label><input type="checkbox" id="movie-send"> 家電に送る</label>
+            </div>
+            <p id="movie-state">-</p>
+
+            <!-- ③ 接続先：めったに触らないので畳んでおく(保存すると再起動) -->
+            <details class="fold">
+                <summary><span class="marker">接続先の設定</span> <small>保存すると再起動</small></summary>
+                <div id="camera-settings">読み込み中…</div>
+                <button type="submit">保存して再起動</button>
+            </details>
+        </section>
+
+        <section class="tab-page" id="tab-other" hidden>
+            <div id="other-settings">読み込み中…</div>
+            <button type="submit">保存して再起動</button>
+        </section>
+        <p id="settings-message"></p>
+    </form>
+
+    <section class="tab-page" id="tab-log" hidden>
+        <pre id="log"></pre>
+
+        <h3>ログファイル</h3>
+        <ul id="log-files"></ul>
+        <button id="delete-all-logs" type="button">いま以外のログをすべて削除</button>
+    </section>
+
+    <!-- 一番下：バージョンと GitHub -->
+    <footer class="bottom">
+        HandGestureHomeControl <span id="version"></span>
+        <a href="https://github.com/Konoa-1025" target="_blank" rel="noopener">GitHub</a>
+    </footer>
+
+    <script src="/app.js"></script>
+</body>
+</html>

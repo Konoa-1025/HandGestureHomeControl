@@ -3,19 +3,40 @@
 #? Norifumi Konndo
 
 import cv2
-import sys
 import time
-import math
+import platform
+import subprocess
 from pathlib import Path
 import Utils.logger as p
 
 settings = {}
 captures = {}
-source_settings = {}
-finished_sources = set()
-playback_count = {}
 current_resolution = "1920x1080"
 url = None
+flip = "none" #?none:変更なし horizontal:左右反転 vertical:上下反転 Both:左右上下反転
+FLIP_CODE = {"horizontal":1,"vertical":0,"both":-1}
+
+#?---------- 録画映像(webから選んで流す) ----------
+#?流している間は、frontのカメラの代わりに動画のフレームを返す(カメラは開いたまま、読まないだけ)
+movie_capture = None     #?動画(cv2.VideoCapture)。流していないときはNone
+movie_name = None        #?動画のファイル名(webに見せる)
+movie_fps = 30.0         #?動画の1秒あたりの枚数
+movie_frame_count = 0    #?動画の全部の枚数
+movie_next_index = 0     #?次に読むのは何枚目か(0から)
+movie_started_at = 0.0   #?0枚目を出した(ことにする)時刻。ここからの経過時間で「今は何枚目か」を決める
+movie_paused = False     #?一時停止中か
+movie_ended = False      #?最後まで来て止まっているか(くり返さないとき)
+movie_loop = True        #?最後まで来たら最初に戻るか
+movie_last_frame = None  #?最後に読んだフレーム(一時停止中・進みすぎのときに、もう一度返す)
+MOVIE_MAX_SKIP = 10      #?1回で飛ばす枚数の上限(4Kの動画だと飛ばすのも重いので)
+
+#?webcamの開き方(OpenCVのバックエンド)はOSごとに違う
+#?Windows:MSMF  Darwin(Mac):AVFoundation  Linux(Jetson):V4L2
+WEBCAM_BACKEND = {
+    "Windows": cv2.CAP_MSMF,
+    "Darwin": cv2.CAP_AVFOUNDATION,
+    "Linux": cv2.CAP_V4L2,
+}
 
 def Initialization(config):
     p.info("cameraManagerを初期化中")
@@ -26,10 +47,24 @@ def Initialization(config):
     if not settings:
         p.error("cameraManagerの設定が見つかりません")
         return False
-    
+
+    if not set_flip(settings.get("flip","none")):
+        return False
 
     p.success("cameraManagerの初期化完了")
     return True
+
+def set_flip(new_flip):
+    global flip
+
+    if new_flip != "none" and new_flip not in FLIP_CODE:
+        p.error(f"反転の設定が正しくありません:{new_flip}")
+        return False
+
+    flip = new_flip
+    p.info(f"カメラの反転:{flip}")
+    return True
+
 
 def make_url(camera, resolution=None):
     camera_type = str(camera.get("type", "")).lower()
@@ -51,7 +86,8 @@ def make_url(camera, resolution=None):
             f"/axis-cgi/mjpg/video.cgi"
             f"?resolution={resolution}"
         )
-        p.info(f"Camera URL:{url}")
+        #!パスワードはログに出さない(ログはファイルとwebにも残るため)
+        p.info(f"Camera URL:http://{username}:****@{host}/axis-cgi/mjpg/video.cgi?resolution={resolution}")
 
         return url
     if camera_type in ("url", "iphone"):
@@ -70,7 +106,7 @@ def make_url(camera, resolution=None):
 
         path = Path(movie_path).expanduser()
 
-        # 相対パスはconfig.jsonがあるプロジェクト直下を基準にする
+        # 相対パスはプロジェクト直下を基準にする
         if not path.is_absolute():
             path = Path(__file__).resolve().parent.parent / path
 
@@ -80,6 +116,47 @@ def make_url(camera, resolution=None):
 
         return str(path)
     return None
+
+def get_webcam_backend():
+    #?いま動いているOSの名前を取る(Windows / Darwin / Linux)
+    os_name = platform.system()
+
+    if os_name in WEBCAM_BACKEND:
+        p.info(f"webcamを{os_name}用の開き方で開きます")
+        return WEBCAM_BACKEND[os_name]
+
+    #!知らないOSのときは、OpenCVに選んでもらう
+    p.warning(f"このOS用の開き方がないため、OpenCVに任せます:{os_name}")
+    return cv2.CAP_ANY
+
+def set_webcam(capture, connection):
+    #?映像の形式・解像度・FPSを指定する
+    #!開いた後にかける。この後に開き直すと、ここで指定したものが消える
+    capture.set(cv2.CAP_PROP_FOURCC,cv2.VideoWriter_fourcc(*"MJPG"))
+    capture.set(cv2.CAP_PROP_FRAME_WIDTH,connection.get("width", 1280))
+    capture.set(cv2.CAP_PROP_FRAME_HEIGHT,connection.get("height", 720))
+    capture.set(cv2.CAP_PROP_FPS,connection.get("fps", 60))
+    capture.set(cv2.CAP_PROP_BUFFERSIZE,1)
+
+    #?本当にその設定になったか(カメラが対応していないと別の値になる)
+    width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = capture.get(cv2.CAP_PROP_FPS)
+    p.info(f"webcamの設定:{width}x{height} {fps}fps")
+
+def set_fps_priority(device_id):
+    #?Linuxだけ：暗いときにカメラがfpsを下げないようにする(露光よりfpsを優先)
+    #!OpenCVにはこの設定がないので、v4l2-ctl(v4l-utils)を呼ぶ。抜き差し・再起動で元に戻るので、開くたびにかける
+    if platform.system() != "Linux":
+        return
+    try:
+        subprocess.run(
+            ["v4l2-ctl", "-d", f"/dev/video{device_id}", "-c", "exposure_auto_priority=0"],
+            check=True, capture_output=True, timeout=3
+        )
+        p.info("webcamをfps優先にしました(exposure_auto_priority=0)")
+    except (FileNotFoundError, subprocess.SubprocessError) as error:
+        p.warning(f"webcamをfps優先にできませんでした(v4l-utilsが必要): {error}")
 
 def try_open(camera):
     camera_id = camera.get("id", "unknown_camera")
@@ -95,30 +172,34 @@ def try_open(camera):
                     f"{display_name}の接続URLが設定されていません"
                 )
                 return None
+
+            p.info(f"{display_name}に接続中")
+            capture = cv2.VideoCapture(source)
+
         elif camera_type == "webcam":
             source = int(connection.get("device_id", 0))
-            if camera_type == "webcam":
-                capture = cv2.VideoCapture(source, cv2.CAP_MSMF if sys.platform == "win32" else cv2.CAP_ANY)
-                capture.set(cv2.CAP_PROP_FOURCC,cv2.VideoWriter_fourcc(*"MJPG"))
-                capture.set(cv2.CAP_PROP_FRAME_WIDTH,connection.get("width", 1280))
-                capture.set(cv2.CAP_PROP_FRAME_HEIGHT,connection.get("height", 720))
-                capture.set(cv2.CAP_PROP_FPS,connection.get("fps", 60))
-                capture.set(cv2.CAP_PROP_BUFFERSIZE,1)
+
+            p.info(f"{display_name}に接続中")
+            #!Windows専用のMSMFで固定するとMac・Jetsonで開けないので、OSに合わせて選ぶ
+            capture = cv2.VideoCapture(source,get_webcam_backend())
+
         else:
             p.warning(
                 f"{display_name}のカメラ形式が不明です: "
                 f"{camera_type}"
             )
             return None
-        p.info(f"{display_name}に接続中")
-
-        if camera_type != "webcam":
-            capture = cv2.VideoCapture(source)
 
         if not capture.isOpened():
             p.error(f"{display_name}を開くことができませんでした")
             capture.release()
             return None
+
+        #?webcamだけ、開けた後に解像度などを指定する
+        if camera_type == "webcam":
+            set_webcam(capture, connection)
+            set_fps_priority(source) #!C922は暗いと24fpsまで落ちるため
+
         p.success(f"{display_name}への接続に成功しました")
         if display_name == "iPhoneカメラ":
             p.debug("Macbookで起動してる場合は上部のカメラとして動く可能性があります。")
@@ -148,7 +229,7 @@ def start_camera():
     if camera_sources is None:
         p.error(
             "camera.sourcesが設定されていません。"
-            "config.jsonのcamera階層を確認してください"
+            "user_config.jsonのcamera階層を確認してください"
         )
         return False
 
@@ -180,8 +261,6 @@ def start_camera():
             continue
 
         captures[camera_id] = capture
-        source_settings[camera_id] = camera
-        playback_count[camera_id] = 0
 
     if not captures:
         p.error("有効なカメラを開くことができませんでした")
@@ -194,21 +273,22 @@ def get_capture(camera_id):
     return captures.get(camera_id)
 
 def read_frame(camera_id):
+    #?録画映像を流しているときは、frontの代わりに動画のフレームを返す
+    if camera_id == "front" and movie_capture is not None:
+        frame = read_movie_frame()
+        if frame is None:
+            return None
+        #!反転処理(カメラと同じようにかける)
+        if flip in FLIP_CODE:
+            frame = cv2.flip(frame,FLIP_CODE[flip])
+        return frame
+
     capture = captures.get(camera_id)
 
-    if capture is None or camera_id in finished_sources:
+    if capture is None:
         return None
 
     success, frame = capture.read()
-    source = source_settings.get(camera_id, {})
-    if not success and source.get("type", "").lower() == "movie":
-        if source.get("loop", True):
-            capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            success, frame = capture.read()
-            playback_count[camera_id] += 1
-        if not success:
-            finished_sources.add(camera_id)
-            return None
 
     if not success:
         p.warning(
@@ -216,15 +296,19 @@ def read_frame(camera_id):
         )
         return None
 
+    #!反転処理
+    if flip in FLIP_CODE:
+        frame = cv2.flip(frame,FLIP_CODE[flip])
+
     return frame
 
 def stop_camera(camera_id=None):
     global captures
 
+    if camera_id is None:
+        close_movie() #?全部止めるときは、録画映像も止める
+
     if camera_id is not None:
-        source_settings.pop(camera_id, None)
-        finished_sources.discard(camera_id)
-        playback_count.pop(camera_id, None)
         capture = captures.pop(camera_id, None)
         if capture is None:
             return False
@@ -243,21 +327,154 @@ def stop_camera(camera_id=None):
             )
 
     captures = {}
-    source_settings.clear()
-    finished_sources.clear()
-    playback_count.clear()
     return True
 
-def is_finished(camera_id):
-    return camera_id in finished_sources
+
+#?---------- 録画映像 ----------
+
+def open_movie(path, name):
+    #?mainから呼ばれる。動画を開いて、frontの代わりに流し始める。返り値：開けたらTrue
+    global movie_capture, movie_name, movie_fps, movie_frame_count
+    global movie_paused, movie_ended, movie_last_frame
+
+    close_movie() #?前の動画が開いていたら閉じる
+
+    capture = cv2.VideoCapture(path)
+    if not capture.isOpened():
+        p.error(f"動画を開けませんでした: {name}")
+        capture.release()
+        return False
+
+    movie_fps = capture.get(cv2.CAP_PROP_FPS)
+    if movie_fps <= 0:
+        movie_fps = 30.0 #!fpsが読めない動画もあるので、そのときは30にする
+    movie_frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+
+    movie_capture = capture
+    movie_name = name
+    movie_paused = False
+    movie_ended = False
+    movie_last_frame = None
+    restart_movie()
+
+    p.success(f"録画映像を流します: {name}（{movie_fps:.1f}fps・{movie_frame_count}枚）")
+    return True
 
 
-def get_timestamp(camera_id):
-    capture = captures.get(camera_id)
-    source = source_settings.get(camera_id, {})
-    if capture is not None and source.get("type", "").lower() == "movie":
-        fps = capture.get(cv2.CAP_PROP_FPS)
-        if not math.isfinite(fps) or fps < 1:
-            fps = 1
-        return capture.get(cv2.CAP_PROP_POS_FRAMES) / fps
-    return time.monotonic()
+def close_movie():
+    #?動画を閉じて、カメラに戻す
+    global movie_capture, movie_name, movie_last_frame
+
+    if movie_capture is None:
+        return
+
+    movie_capture.release()
+    p.info(f"録画映像を止めて、カメラに戻しました: {movie_name}")
+    movie_capture = None
+    movie_name = None
+    movie_last_frame = None
+
+
+def is_movie():
+    #?録画映像を流しているか
+    return movie_capture is not None
+
+
+def restart_movie():
+    #?動画を最初から流す
+    global movie_next_index, movie_started_at, movie_ended
+
+    if movie_capture is None:
+        return
+
+    movie_capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    movie_next_index = 0
+    movie_started_at = time.monotonic()
+    movie_ended = False
+
+
+def set_movie_paused(paused):
+    #?一時停止 / 再開
+    global movie_paused, movie_started_at
+
+    if movie_capture is None:
+        return
+
+    if not paused and movie_paused:
+        #?再開：止めていた間の時間を、なかったことにする(続きから流れるように)
+        movie_started_at = time.monotonic() - movie_next_index / movie_fps
+
+    movie_paused = paused
+
+
+def set_movie_loop(loop):
+    #?最後まで来たら最初に戻るか
+    global movie_loop
+    movie_loop = loop
+
+
+def read_movie_frame():
+    #?動画のフレームを、本物の時間に合わせて返す
+    #?「動き始めてから何秒たったか × fps」で、今は何枚目のはずかを決める
+    #?  進みすぎているとき(処理が速い) → 次のフレームの時間まで待つ(本物のカメラも、次の絵が来るまで待つのと同じ)
+    #?  遅れているとき(処理が重い) → その分を飛ばす(早送りにも、スローにもならないように)
+    global movie_next_index, movie_started_at, movie_ended, movie_last_frame
+
+    if movie_paused or movie_ended:
+        time.sleep(1 / movie_fps) #!待たないと、同じ絵でループが空回りしてCPUを使い切る
+        return movie_last_frame
+
+    #?進みすぎ：次のフレームの時間まで待つ
+    next_frame_at = movie_started_at + movie_next_index / movie_fps
+    wait_seconds = next_frame_at - time.monotonic()
+    if wait_seconds > 0:
+        time.sleep(wait_seconds)
+
+    now = time.monotonic()
+    target_index = int((now - movie_started_at) * movie_fps)
+
+    #?遅れ：飛ばす(grabは画像にしないで進むだけなので、readより軽い)
+    skip = target_index - movie_next_index
+    if skip > MOVIE_MAX_SKIP:
+        #!遅れすぎ：全部は飛ばさずに、時間の方をずらす(少しスローになる)
+        movie_started_at = movie_started_at + (skip - MOVIE_MAX_SKIP) / movie_fps
+        skip = MOVIE_MAX_SKIP
+    for _ in range(skip):
+        movie_capture.grab()
+        movie_next_index = movie_next_index + 1
+
+    success, frame = movie_capture.read()
+
+    if not success:
+        #?最後まで来た
+        if movie_loop:
+            restart_movie()
+            success, frame = movie_capture.read()
+            if not success:
+                p.warning("動画を最初に戻せませんでした")
+                return movie_last_frame
+        else:
+            movie_ended = True
+            p.info(f"録画映像が最後まで来ました: {movie_name}")
+            return movie_last_frame
+
+    movie_next_index = movie_next_index + 1
+    movie_last_frame = frame
+    return frame
+
+
+def get_movie_info():
+    #?webに見せるもの
+    if movie_capture is None:
+        return {"active": False, "name": None, "seconds": None, "length": None,
+                "paused": False, "ended": False, "loop": movie_loop}
+
+    return {
+        "active": True,
+        "name": movie_name,
+        "seconds": round(movie_next_index / movie_fps, 1),   #?今何秒目か
+        "length": round(movie_frame_count / movie_fps, 1),   #?動画の長さ(秒)
+        "paused": movie_paused,
+        "ended": movie_ended,
+        "loop": movie_loop,
+    }

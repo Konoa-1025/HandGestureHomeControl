@@ -124,7 +124,8 @@ def cascade_process(frame, memory_usage_rate):
 
     return {
         "is_motion": is_motion,
-        "cased_frame": cased_frame
+        "cased_frame": cased_frame,
+        "motion_box": motionCascade.get_motion_box() #?動いたところの四角(画面の割合)。なければNone
     }
 
 

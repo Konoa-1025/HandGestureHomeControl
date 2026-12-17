@@ -1,0 +1,4 @@
+﻿no,time,type,target,result,correct,reaction_seconds,angle,angle_error,appliance,send_success,send_seconds
+1,20:15:07,pointing,DOWN_LEFT,DOWN_RIGHT,False,0.63,-66.0,69.0,,,
+2,20:15:11,pointing,UP,UP,True,0.45,89.0,-1.0,,,
+3,20:15:14,pointing,LEFT,UP_LEFT,False,0.69,143.7,-36.3,,,

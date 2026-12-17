@@ -1,0 +1,12 @@
+#? requirements_mac.txt
+#? Norifumi Konndo
+#? 役割：Mac 用のライブラリ一覧（Python 3.11 / MediaPipe）
+#? 入れ方：python3 -m venv .venv → .venv/bin/python -m pip install -r requirements_mac.txt
+#! Windows は requirements_windows.txt、Jetson は requirements_jetson.txt を使う
+
+opencv-contrib-python   #? カメラ・JPEG など（cv2）
+numpy                   #? cv2 が使う
+mediapipe               #? 手の認識（Mac 用）
+psutil                  #? CPU・メモリ（systemManager）
+pygame                  #? 効果音（Feedback/sound.py）
+art                     #? 起動時の文字（main.py）

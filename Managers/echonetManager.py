@@ -93,7 +93,9 @@ def Initialization(settings):
 
         for device in devices:
             device_temperatures[device] = default_temperature
-            device_power_states[device] = False
+            #?起動したときは電源の状態が分からないのでNone(不明)にする
+            #?toggle_powerではNoneはOFFと同じ扱いになる(まずONを送る)ので、動きは変わらない
+            device_power_states[device] = None
 
     except FileNotFoundError:
         el = None
@@ -273,7 +275,11 @@ def temperature_down(device):
 def aircon_toggle_power():
     return toggle_power("AIRCON")
 
+aircon_mode = None #?最後に送ったエアコンの運転モード(webに見せる)
+
 def aircon_set_mode(mode):
+    global aircon_mode
+
     mode_edts = {
         "OTHER": "40",
         "AUTO": "41",
@@ -287,7 +293,12 @@ def aircon_set_mode(mode):
         p.error(f"未対応のエアコン運転モードです: {mode}")
         return False
 
-    return send("AIRCON", "B0", mode_edts[mode])
+    result = send("AIRCON", "B0", mode_edts[mode])
+
+    if result:
+        aircon_mode = mode
+
+    return result
 
 def aircon_auto():
     return aircon_set_mode("AUTO")
@@ -360,7 +371,8 @@ def braind_set_angle(angle):
 
 
 #======ブラインド操作のための関数======
-braind_is_open = False
+#?起動したときは開いているか分からないのでNone(不明)。Noneのときは、まず開くを送る
+braind_is_open = None
 
 def braind_toggle_upper():
     global braind_is_open
@@ -605,8 +617,66 @@ def all_lights_toggle_power():
 
     return all_lights_power_on()
 
+
+# ==========================================================
+# webに見せる状態
+# ==========================================================
+
+AIRCON_MODE_TEXT = {
+    "AUTO": "自動",
+    "COOLING": "冷房",
+    "HEATING": "暖房",
+    "DEHUMIDIFICATION": "除湿",
+    "FAN": "送風",
+    "OTHER": "その他",
+}
+
+def get_device_states():
+    #?webの「家電」タブに見せる、家電ごとの状態
+    #!家電に問い合わせた値ではなく、最後に成功した命令から考えた状態(リモコンなどで変えた分は入らない)
+    states = []
+
+    for device in devices:
+        #?電源：True(ON) / False(OFF) / None(不明＝まだ送っていない)
+        power = device_power_states.get(device)
+
+        #?家電ごとの、電源以外の状態
+        detail = ""
+
+        if device == "AIRCON":
+            if aircon_mode is None:
+                detail = "モード:不明"
+            else:
+                detail = f"モード:{AIRCON_MODE_TEXT.get(aircon_mode, aircon_mode)}"
+
+        elif device == "BRAIND":
+            if braind_is_open is None:
+                detail = "開閉:不明"
+            elif braind_is_open:
+                detail = "開閉:開"
+            else:
+                detail = "開閉:閉"
+
+        elif device == "AIRPURI":
+            detail = f"風量:{airpurifier_airflow_level}"
+
+        states.append({
+            "device": device,
+            "display_name": devices[device]["display_name"],
+            "power": power,
+            "detail": detail,
+        })
+
+    return states
+
 def close():
+    #?終わるときに呼ぶ。ECHONETの受信スレッドを止めて、ソケットを閉じる
+    #!これを呼ばないと、受信スレッドが残ってプログラムが終われないことがある
     global el
-    if el is not None:
-        el.close()
-        el = None
+
+    if el is None:
+        return
+
+    el.close()
+    el = None
+    p.info("echonetManagerを終了しました")

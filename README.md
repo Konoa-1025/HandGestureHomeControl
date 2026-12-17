@@ -19,7 +19,7 @@
 - **負荷に応じた処理の切り替え**：動きがあるときだけ手の推論を行い、CPU・メモリ使用率に応じて解像度やモデルを切り替えます
 - **2つの推論バックエンド**：デスクトップでは MediaPipe、Jetson では TensorRT で高速化した [PipeTRT](https://github.com/Konoa-1025/PipeTRT) を使用できます
 - **音とLEDでフィードバック**：家電の選択・操作の成功・キャンセルを音で知らせます
-- **シミュレーションモード**：実機へ送信せずに、録画映像で動作を確認できます
+- **Web画面で確認・設定**：同じネットワークのスマートフォンやPCから、カメラ映像・状態の確認、カメラや効果音の切り替え、実験の記録ができます
  
 ### 実験環境
  
@@ -67,74 +67,69 @@ flowchart LR
 組み合わせは [`Data/homeAppliances/combos.csv`](Data/homeAppliances/combos.csv) で自由に変更できます。
  
 ## 動作環境
- 
-| 環境 | Python | 推論バックエンド | 依存ファイル |
-| --- | --- | --- | --- |
-| Mac（デスクトップ） | 3.11 | MediaPipe | `requirements-mac.txt` |
-| Jetson Xavier NX（JetPack 5.1.2） | 3.8 | PipeTRT（TensorRT） | `requirements-jetson.txt` |
- 
-GPU関連の前提条件や、バージョンを固定した理由は [docs/dependencies.md](docs/dependencies.md) にまとめています。
- 
+
+| 環境 | Python | 推論バックエンド | ライブラリ一覧 | 起動 |
+| --- | --- | --- | --- | --- |
+| Mac | 3.11 | MediaPipe | `requirements_mac.txt` | `run.command` |
+| Windows | 3.11 | MediaPipe | `requirements_windows.txt` | `run.bat` |
+| Jetson Xavier NX（JetPack 5.1.2） | 3.8 | PipeTRT（TensorRT） | `requirements_jetson.txt` | `run.command` |
+
 ## セットアップ
- 
-### Mac
- 
+
 ```bash
 git clone https://github.com/Konoa-1025/HandGestureHomeControl.git
 cd HandGestureHomeControl
-python3.11 -m venv .venv-desktop
-source .venv-desktop/bin/activate
-pip install -r requirements-mac.txt
-cp ex_config.json config.json
 ```
- 
+
+### Mac
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements_mac.txt
+```
+
+### Windows
+
+```bat
+py -3.11 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements_windows.txt
+```
+
 ### Jetson
- 
+
+JetPack に入っている OpenCV・NumPy・TensorRT を使うため、`--system-site-packages` を付けて仮想環境を作ります。
+
 ```bash
-python3 -m venv --system-site-packages .venv-jetson
-source .venv-jetson/bin/activate
-pip install --upgrade "pip<25.1"
-pip install -r requirements-jetson.txt
-cp ex_config-jetson.json config.json
+sudo apt install v4l-utils
+python3 -m venv --system-site-packages .venv
+.venv/bin/python -m pip install -r requirements_jetson.txt
 ```
- 
-`config.json` はリポジトリに含めていません。カメラ、ネットワーク、推論バックエンドなどの設定は、サンプル（`ex_config.json` / `ex_config-jetson.json`）をコピーして環境に合わせて編集してください。
- 
+
+### 設定ファイル
+
+サンプルをコピーして、環境に合わせて編集します（設定ファイルはリポジトリに含めていません）。
+
+```bash
+cp Data/config/ex_setup_config.json Data/config/setup_config.json
+cp Data/config/ex_user_config.json Data/config/user_config.json
+```
+
+- `user_config.json`：使うカメラ、画像の反転、家の機器表（`device_map_csv`）、効果音の種類
+- `setup_config.json`：推論バックエンド（Jetson では `"model"` の `"backend"` を `"pipetrt"` にする）、Web画面のポート（初期値 8080）など
+
+家電は `Data/echonet/（家の名前）/echonetMap.csv`、`Data/homeAppliances/appliancesMap.csv`、`Data/homeAppliances/combos.csv` に登録します。
+
 ## 使い方
- 
+
 ```bash
-# 実機を操作せずに動作確認（シミュレーション）
-python main.py --dry-run
- 
-# 実際に家電を操作する
-python main.py --live
- 
-# 録画した映像で確認（自動でシミュレーションになります）
-python main.py --video path/to/video.mp4
+./run.command      # Mac・Jetson（Mac は Finder でダブルクリックでも起動できます）
+run.bat            # Windows（エクスプローラーでダブルクリックでも起動できます）
 ```
- 
-| オプション | 説明 |
-| --- | --- |
-| `--dry-run` / `--live` | 実機への送信なし／ありを切り替え |
-| `--video PATH` | Webカメラの代わりに動画ファイルを入力にする |
-| `--start-frame N` / `--frames N` | 動画の開始フレーム／処理するフレーム数 |
-| `--headless` | プレビュー画面を表示しない（`--frames` が必要） |
-| `--snapshot PATH` | 終了時のプレビュー画像を保存する |
-| `--edit-centers` | 指差し判定に使う家電の中心位置を編集する（`S` で保存） |
-| `--paused` | 一時停止した状態で開始する |
- 
-動画再生中は `スペース` で一時停止、`N` でコマ送りができます。
- 
-## 評価実験
- 
-認識精度、距離・角度による影響、安定化の効果、処理時間を測る実験スクリプトを [`experiments/`](experiments/) に用意しています。手順は [experiments/README.md](experiments/README.md) を参照してください。
- 
-## テスト
- 
-```bash
-python -m unittest discover tests
-```
- 
+
+起動すると、ターミナルに Web画面の URL（`http://（実行しているコンピュータのIPアドレス）:8080`）が表示されます。同じネットワークのスマートフォンなどのブラウザで開くと、映像や状態の確認、設定の変更ができます。
+
+指差しの家電中心を登録するときは、`main.py` を止めてから `pointing_preview.py` を起動します（クリックで中心を登録、`[` `]` で家電を切り替え、`s` で保存）。
+
 ## 関連リポジトリ
  
 - [PipeTRT](https://github.com/Konoa-1025/PipeTRT) — Jetson 上で手のランドマーク推論を TensorRT により高速化するライブラリ（本システムで使用）

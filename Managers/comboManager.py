@@ -84,7 +84,7 @@ def is_combo():
     return combo_active
 
 
-def start_combo(appliance, timestamp=None):
+def start_combo(appliance):
     global combo_active
     global selected_appliance
     global gesture_history
@@ -93,7 +93,7 @@ def start_combo(appliance, timestamp=None):
     global none_started_at
     global last_input_gesture
 
-    now = time.monotonic() if timestamp is None else timestamp
+    now = time.monotonic()
 
     combo_active = True
     selected_appliance = appliance["device"]
@@ -128,13 +128,13 @@ def reset_combo():
     last_input_gesture = None
 
 
-def combo_process(gesture, timestamp=None):
+def combo_process(gesture):
     global next_input_at
     global gesture_history
     global none_started_at
     global last_input_gesture
 
-    now = time.monotonic() if timestamp is None else timestamp
+    now = time.monotonic()
 
     if not combo_active:
         return {"status": "INACTIVE","action": None}
@@ -173,7 +173,10 @@ def combo_process(gesture, timestamp=None):
     if confirmed_gesture == last_input_gesture:
         return {"status": "WAITING","action": None}
 
+    #? 手を受け付けたときだけ、次の入力までの待ち時間を始める
+    #! ここより上で更新すると、何も入力していなくても待ち時間が延びてしまう
     next_input_at = now + input_interval_seconds
+
     last_input_gesture = confirmed_gesture
     gesture_history.append(confirmed_gesture)
 
@@ -208,16 +211,49 @@ def check_combo():
     for combo in candidates:
         if combo["gestures"] == gesture_history:
             action = combo["action"]
+            #!reset_comboで消える前に、どの家電だったかを取っておく(操作の記録に使う)
+            appliance = selected_appliance
 
             reset_combo()
 
-            return {"status": "COMPLETED","action": action}
+            return {"status": "COMPLETED","action": action,"appliance": appliance}
 
     return {"status": "WAITING","action": None}
 
-def expire(timestamp=None):
-    now = time.monotonic() if timestamp is None else timestamp
-    if combo_active and (combo_started_at is None or now - combo_started_at >= timeout_seconds):
-        reset_combo()
-        return True
-    return False
+
+def get_combo_list():
+    #?webの「家電」タブに見せる、登録されているコンボの一覧
+    combo_list = []
+
+    for combo in combos:
+        combo_list.append({
+            "appliance": combo["appliances"],
+            "gestures": list(combo["gestures"]), #!コピーして渡す
+            "action": combo["action"],
+        })
+
+    return combo_list
+
+
+def get_combo_info():
+    #?webに見せるコンボの状態
+    if not combo_active:
+        return {"active": False,"appliance": None,"history": [],"remaining": None}
+
+    if combo_started_at is None:
+        return {"active": False,"appliance": None,"history": [],"remaining": None}
+
+    now = time.monotonic()
+
+    #?残り時間 = タイムアウトまでの時間 - コンボを始めてからたった時間
+    remaining = timeout_seconds - (now - combo_started_at)
+
+    if remaining < 0:
+        remaining = 0
+
+    return {
+        "active": True,
+        "appliance": selected_appliance,
+        "history": list(gesture_history), #!コピーして渡す(このファイルで後から書き換えても影響しないように)
+        "remaining": round(remaining, 1)
+    }

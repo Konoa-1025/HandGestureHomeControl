@@ -7,23 +7,24 @@ import Utils.logger as p
 import Managers.actionManager as action
 import Managers.cameraManager as camera
 import Managers.cascadeManager as cascade
+import Managers.cropManager as crop
+import Managers.idleManager as idle
 import Managers.comboManager as combo
 import Managers.systemManager as system
 import Managers.tcpManager as tcp
 import Managers.echonetManager as echonet
 import Managers.recognitionManager as recognition
 import Managers.experimentManager as experiment
+import Managers.recordManager as record
 import Managers.modelManager as model
 import Managers.feedbackManager as feedback
 import Managers.appliancesManager as appliances
-import Managers.actionManager as action
-import Managers.echonetManager as echonet
+import Managers.pointingManager as pointing
 import Managers.previewManager as preview
-import Managers.positionManager as position
+import Managers.webManager as web
 
 def Managers_initialize(config):
     #!Managersの初期化
-    dry_run = config.get("runtime", {}).get("dry_run", False)
     p.info("Managersの初期化中")
     if not action.Initialization(config):
         p.error("actionManagerの初期化に失敗しました")
@@ -36,20 +37,28 @@ def Managers_initialize(config):
     if not cascade.Initialization(config):
         p.error("cascadeManagerの初期化に失敗しました")
         return False
+
+    if not crop.Initialization(config):
+        p.error("cropManagerの初期化に失敗しました")
+        return False
+
+    if not idle.Initialization(config):
+        p.error("idleManagerの初期化に失敗しました")
+        return False
     
     if not combo.Initialization(config):
         p.error("comboManagerの初期化に失敗しました")
         return False
     
-    if not dry_run and not system.Initialization():
+    if not system.Initialization():
         p.error("systemManagerの初期化に失敗しました")
         return False
     
-    if not dry_run and not tcp.Initialization(config):
+    if not tcp.Initialization(config):
         p.error("tcpManagerの初期化に失敗しました")
         return False
     
-    if not dry_run and not echonet.Initialization(config):
+    if not echonet.Initialization(config):
         p.error("echonetManagerの初期化に失敗しました")
         return False
     
@@ -61,31 +70,33 @@ def Managers_initialize(config):
         p.error("experimentManagerの初期化に失敗しました")
         return False
     
+    if not record.Initialization(config):
+        p.error("recordManagerの初期化に失敗しました")
+        return False
+    
     if not model.Initialization(config):
         p.error("modelManagerの初期化に失敗しました")
         return False
     
-    if not dry_run and not feedback.Initialization(config):
+    if not feedback.Initialization(config):
         p.error("feedbackManagerの初期化に失敗しました")
         return False
-    
 
     if not appliances.Initialization(config):
         p.error("appliancesManagerの初期化に失敗しました")
         return False
 
-
-    if recognition.pointing.enabled:
-        for device in recognition.pointing.centers:
-            if appliances.get_appliance(device) is None:
-                p.error(f"家電中心CSVに未登録の家電があります: {device}")
-                return False
-    elif not position.Initialization(config):
-        p.error("positionManagerの初期化に失敗しました")
+    #!pointingManagerは家電の名前を確かめるので、appliancesManagerの後に置く
+    if not pointing.Initialization(config):
+        p.error("pointingManagerの初期化に失敗しました")
         return False
 
-    if not config.get("runtime", {}).get("headless", False) and not preview.Initialization(config):
+    if not preview.Initialization(config):
         p.error("previewManagerの初期化に失敗しました")
+        return False
+
+    if not web.Initialization(config):
+        p.error("webManagerの初期化に失敗しました")
         return False
 
     

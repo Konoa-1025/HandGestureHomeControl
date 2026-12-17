@@ -1,6 +1,9 @@
 # Config
+Data/config/setup_config.json
+Data/config/user_config.json
 
-config.json
+# Echonet
+*.pyc
 
 # Python
 __pycache__/
@@ -10,7 +13,6 @@ __pycache__/
 
 # Virtual Environment
 .venv/
-.venv-*/
 venv/
 
 # macOS
@@ -28,7 +30,8 @@ venv/
 # Python cache
 .pytest_cache/
 .mypy_cache/
+# Recordings(動画は大きいので git に入れない)
+Data/recordings/
 
-# Experiment output and deployment bundle
-results/experiments/
-dist/jetson-experiments.zip
+# Claude Code（自分用のメモ。リポジトリには入れない）
+CLAUDE.md

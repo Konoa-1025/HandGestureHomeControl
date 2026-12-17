@@ -101,3 +101,7 @@ def reset():
     last_sound_type = None
 
     return True
+
+def close():
+    #?終わるときに呼ぶ。pygameのサウンドシステムを終了する
+    sound.shutdown()

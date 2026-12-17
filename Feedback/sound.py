@@ -21,7 +21,7 @@ def Initialization(settings):
     サウンドシステムを初期化する。
 
     settings:
-        config.jsonを読み込んだ辞書
+        setup_config.jsonとuser_config.jsonを合わせた辞書
     """
 
     global sound_type
