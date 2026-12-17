@@ -12,7 +12,7 @@ cd "$(dirname "$0")" || exit 1
 PYTHON=".venv/bin/python"
 
 if [ ! -x "$PYTHON" ]; then
-    echo ".venv が見つかりません。先に python3 -m venv .venv で作って、必要なものを入れてください"
+    echo ".venv が見つかりません。先に python3 -m venv .venv で作って、requirements_mac.txt（Jetson は requirements_jetson.txt）を入れてください"
     read -r -p "Enterで閉じます"
     exit 1
 fi

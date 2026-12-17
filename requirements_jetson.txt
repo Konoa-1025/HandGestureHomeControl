@@ -7,9 +7,10 @@
 #! --system-site-packages を必ず付ける（JetPack に入っている cv2・numpy・tensorrt を venv から見えるようにするため）
 #! opencv・numpy・tensorrt はここに書かない（pip で入れると JetPack のものを上書きしてしまう）
 #! pip ではないが sudo apt install v4l-utils も必要（cameraManager が v4l2-ctl でカメラを fps 優先にするため）
-#! PipeTRT が必要とするもの（pycuda など）は PipeTRT の README に従う
+#! pipetrt を入れると cuda-python・onnx なども一緒に入る（PipeTRT の pyproject.toml に書いてある）
 
 psutil                  #? CPU・メモリ（systemManager）
 pygame                  #? 効果音（Feedback/sound.py）
 art                     #? 起動時の文字（main.py）
 ipget                   #? 自分の IP を調べる（EchonetLite、Linux のときだけ）
+pipetrt                 #? 手の認識（Jetson 用、TensorRT）
